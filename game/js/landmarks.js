@@ -714,14 +714,22 @@ function buildSolsticeObservatory(root, mats) {
   coreOrb.position.y = armillaryY;
   g.add(coreOrb);
 
-  for (let i = 0; i < 14; i++) {
-    const t = i / 13;
-    const sz = -126 - t * 25;
-    const sy = getTerrainHeight(16, sz);
-    const step = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.9, 1.8), mats.limestone);
-    step.position.set(16, sy - 0.1, sz);
-    step.receiveShadow = true;
-    root.add(step);
+  // Two separate ceremonial stair flights keeping the flat Sundial Terrace (z=-137..-147) 100% clear
+  const stairFlights = [
+    { startZ: -126.5, endZ: -135.8, count: 6 },
+    { startZ: -147.8, endZ: -152.0, count: 4 },
+  ];
+  for (const fl of stairFlights) {
+    for (let i = 0; i < fl.count; i++) {
+      const t = fl.count > 1 ? i / (fl.count - 1) : 0;
+      const sz = fl.startZ + (fl.endZ - fl.startZ) * t;
+      const sy = getTerrainHeight(16, sz);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.8, 1.45), mats.limestone);
+      step.name = 'ObservatoryStairStep';
+      step.position.set(16, sy - 0.25, sz);
+      step.receiveShadow = true;
+      root.add(step);
+    }
   }
 
   root.add(g);

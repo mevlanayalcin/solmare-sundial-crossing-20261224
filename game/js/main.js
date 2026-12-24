@@ -33,6 +33,7 @@ export class SolmareGameApp {
     this.lastPointerX = 0;
     this.lastPointerY = 0;
     this.fixedShotMode = null;
+    this.windowFocused = true;
 
     this.initRendererAndLights();
     this.terrain = createTerrainSystem(this.scene);
@@ -154,7 +155,8 @@ export class SolmareGameApp {
       this.renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    window.addEventListener('blur', () => { this.clearHeldInputs(); this.audio.updateEngine(false, 0); });
+    window.addEventListener('blur', () => { this.windowFocused = false; this.clearHeldInputs(); this.audio.updateEngine(false, 0); });
+    window.addEventListener('focus', () => { this.windowFocused = true; });
 
     window.addEventListener('keydown', (e) => {
       const code = e.code;
@@ -541,7 +543,7 @@ export class SolmareGameApp {
         this.rover.update(dt, { forward: false, back: false, left: false, right: false, sprint: false, jump: false }, this.elapsed);
       }
       this.checkSunShardPickup(this.getFocusPosition());
-      this.audio.updateEngine(this.inVehicle, this.rover.speed);
+      this.audio.updateEngine(this.inVehicle && this.windowFocused, this.rover.speed);
     } else if (this.fixedShotMode === 'shrine') {
       this.explorer.rightArm.rotation.x = -1.55;
       this.explorer.leftArm.rotation.x = -0.82;

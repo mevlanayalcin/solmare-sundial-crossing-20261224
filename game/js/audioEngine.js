@@ -4,7 +4,6 @@ export class ProceduralAudioEngine {
     this.enabled = true;
     this.engineOsc = null;
     this.engineGain = null;
-    this.breezeGain = null;
   }
 
   unlock() {
