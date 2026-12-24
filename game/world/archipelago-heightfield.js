@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { shapeTidalGround, TIDE_SHARD_SPOTS } from '../tide/4-sandbars-dry-at-dawn-and-dusk.js';
+import { shapeTidalGround, TIDE_SHARD_SPOTS } from '../tide/4-bars-dry-at-4-different-hours.js';
 
 export const WORLD_HALF = 310;
 export const SEA_LEVEL = 0.0;

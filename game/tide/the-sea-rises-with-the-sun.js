@@ -3,7 +3,7 @@ import { SUN_DIRECTION, HAZE_COLOR, FOG_DENSITY, sunHeightAt } from '../hour/you
 
 // The sea rises with the sun. Its level is not a constant: it is read from the hour you set, low at dawn and
 // dusk (TIDE_LOW) and high at noon (TIDE_HIGH). Walking, driving and sailing all ask waterLevel(), so the
-// same shore is a road at 07:00 and sea at 12:00 (tide/4-sandbars-dry-at-dawn-and-dusk.js).
+// same shore is a road at 07:00 and sea at 12:00 (tide/4-bars-dry-at-4-different-hours.js).
 // The surface itself: a depth map baked from the heightfield tints lagoons turquoise and the strait navy,
 // rolls foam onto whatever shore the tide has reached and throws glitter toward the hour's sun.
 

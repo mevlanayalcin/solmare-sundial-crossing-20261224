@@ -4,7 +4,7 @@ import { HOUR_DAWN, HOUR_DUSK, sunDirectionAt, formatHour } from '../hour/you-tu
 
 // Each of the 5 sundials wakes only at its own hour. Around every dial stand 13 hour stones, one for each hour
 // from 06:00 to 18:00, set where the gnomon's shadow falls at that hour; the dial's own stone is gold. Stand at
-// the dial, turn the sun ([Q] earlier, [R] later) until the shadow touches the gold stone, then press [E].
+// the dial, turn the sun ([R] on, [Q] back, charged to the day) until the shadow touches the gold stone, then press [E].
 // The five hours run dawn to dusk, so the order you wake them in is also a choice of tide.
 
 export const DIAL_HOURS = { lighthouse: 7, bridge: 10, amphitheater: 12, windmills: 15, observatory: 17 };

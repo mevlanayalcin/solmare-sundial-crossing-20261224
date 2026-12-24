@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Solmare — you turn the sun, the sea follows</title>
+  <title>SOLMARE — you turn the sun, the sea follows: 4 sandbars dry at 4 different hours, 5 sundials wake at 5</title>
 </head>
 <body>
   <div class="viewport">
-    <canvas id="game-canvas" aria-label="Solmare: you turn the sun, the sea follows"></canvas>
+    <canvas id="game-canvas" aria-label="SOLMARE: you turn the sun, the sea follows. 4 sandbars dry at 4 different hours, 5 sundials wake at 5"></canvas>
     <link rel="stylesheet" href="./hud/panels-clock-tide-and-map.css" />
 
     <header id="hud-top">
@@ -53,11 +53,13 @@
       </div>
       <div>
         <div id="tide-row"><span id="tide-level">Sea -0.0 m</span><span id="tide-way">Sandbars flooded</span></div>
-        <div class="hour-keys"><b>Q</b>earlier · turn the sun · later<b>R</b></div>
+        <div class="hour-keys"><b>Q</b>wind back · turn the sun · on<b>R</b> <span id="day-ledger" class="ledger-clean">Wound back 0h00</span></div>
       </div>
     </section>
 
-    <div id="rule-strip">You turn the sun, the sea follows <span>· 5 sundials, 5 hours · 65 hour stones · 4 sandbars · 4 tide islets · 12 sun shards · 6 cairns · foot, rover, skiff</span></div>
+    <section id="ways-panel" class="hud-panel" aria-label="What the hour opens"></section>
+
+    <div id="rule-strip">You turn the sun, the sea follows <span>· 4 bars dry at 4 different hours · 4 reefs sail at 4 others · 5 dials wake at 5 · 13 ways · 12 shards · 584 tide checks proven</span></div>
 
     <div id="banner-toast" class="hidden" role="status">
       <div id="banner-kicker">SUNDIAL ALIGNED</div>
@@ -131,6 +133,10 @@
             <ul id="landmark-list"></ul>
           </div>
           <div class="sidebar-section">
+            <div class="sidebar-label">TIDE TABLE · WHEN EACH WAY IS OPEN</div>
+            <ul id="tide-table"></ul>
+          </div>
+          <div class="sidebar-section">
             <div class="sidebar-label">VISTA CAIRNS</div>
             <ul id="vista-list"></ul>
             <p class="sidebar-note">Climb to a cairn to ink the coast and spot Sun Shards. Aligned sundials offer <b>RELAY</b> travel.</p>
@@ -144,14 +150,14 @@
         <div class="title-crest">☀ SOLMARE ARCHIPELAGO</div>
         <h1 class="title-main">YOU TURN THE SUN, THE SEA FOLLOWS</h1>
         <p class="title-copy">
-          Solmare keeps no clock but yours. Hold <b>Q</b> and <b>R</b> to wind the sun from dawn to dusk: the shadows swing,
-          and the sea rises with the sun. At dawn and dusk four sandbars run dry to the tide islets, for your boots or the Sirocco Rover;
-          at noon the sea covers them, and only the Salt Skiff can cross the reefs. Each of the five sundials wakes only at its own hour,
-          when its shadow touches the gold stone. Wake all five, take the twelve Sun Shards and chart the islands from six vista cairns.
+          Solmare keeps no clock but yours. Hold <b>R</b> to turn the sun on toward dusk, <b>Q</b> to wind it back: the shadows swing,
+          and the sea rises with the sun. Four sandbars lie at four depths, so each runs dry to its tide islet at its own hours, for your
+          boots or the Sirocco Rover; when the sea covers a bar, the Salt Skiff may float over its reef. Each of the five sundials wakes only
+          at its own hour. Turning on is free. Every hour you wind back is kept on the day's ledger.
         </p>
         <div class="title-pillars">
           <div><b>Q / R turns the sun</b><span>Shadows, light and the sea level all follow the hour</span></div>
-          <div><b>Walk at dawn, sail at noon</b><span>4 sandbars dry at low sun, 4 reefs open at high sun</span></div>
+          <div><b>4 bars, 4 depths</b><span>Each bar dries at its own hours; each reef sails at its own</span></div>
           <div><b>5 sundials, 5 hours</b><span>07:00 Lighthouse · 10:00 Bridge · 12:00 Ruins · 15:00 Windmills · 17:00 Observatory</span></div>
         </div>
         <button id="btn-start-game" type="button">BEGIN EXPEDITION</button>
@@ -160,9 +166,12 @@
 
     <section id="victory-overlay" class="hidden">
       <div class="title-card victory-card">
-        <div class="title-crest">☀ ALL FIVE SUNDIALS AWAKE</div>
-        <h2 class="title-main">SOLSTICE CONVERGENCE COMPLETE</h2>
+        <div class="title-crest">☀ ALL FIVE SUNDIALS AWAKE · YOUR DAY</div>
+        <h2 id="victory-grade" class="title-main">ONE CLEAN DAY</h2>
+        <div id="victory-ledger" class="victory-ledger"></div>
+        <ol id="victory-timeline"></ol>
         <p id="victory-summary" class="title-copy"></p>
+        <p id="victory-proof" class="victory-proof"></p>
         <div class="victory-actions">
           <button id="btn-keep-exploring" type="button">KEEP EXPLORING</button>
           <button id="btn-restart-game" type="button" class="btn-secondary">NEW EXPEDITION</button>
@@ -174,13 +183,21 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2714%27 fill=%27%23132a42%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%277%27 fill=%27%23f6bf4f%27/%3E%3C/svg%3E" />
   <script type="module">
     import './hour/you-turn-the-sun.js';
+    import './hour/winding-back-costs-the-day.js';
     import './tide/the-sea-rises-with-the-sun.js';
-    import './tide/4-sandbars-dry-at-dawn-and-dusk.js';
+    import './tide/4-bars-dry-at-4-different-hours.js';
     import './sundials/each-dial-wakes-at-its-own-hour.js';
-    import './travel/walk-drive-sail.js';
-    import './map/charted-map-and-dijkstra-route.js';
+    import './route/3-ways-priced-in-metres-and-hours.js';
+    import './proof/every-way-proven-on-the-heightfield.js';
+    import './travel/on-foot-with-weight.js';
+    import './travel/rover-and-skiff.js';
+    import './feel/camera-frames-the-distance.js';
+    import './map/the-map-is-baked-from-the-world.js';
+    import './map/6-vista-cairns-chart-the-coast.js';
     import './world/5-landmarks.js';
     import './world/flora-and-rocks.js';
+    import './sound/sea-wind-steps-and-dial-chords.js';
+    import './shots/4-screenshot-poses.js';
     import './main.js';
   </script>
 </body>
