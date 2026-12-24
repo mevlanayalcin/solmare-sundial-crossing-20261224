@@ -120,7 +120,7 @@ export class SundialMissionTracker {
 
     const cardinals = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
     const card = cardinals[Math.round(headingDeg / 45) % 8];
-    this.dom.compassHeading.textContent = `${card} • ${String(Math.round(headingDeg)).padStart(3, '0')}°`;
+    this.dom.compassHeading.textContent = `${card} • ${String(Math.round(headingDeg) % 360).padStart(3, '0')}°`;
 
     const strip = this.dom.compassStrip;
     strip.innerHTML = '';

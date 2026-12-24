@@ -484,19 +484,20 @@ function buildHarborVillageAndBoats(root, mats) {
   }
 
   const dock = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.7, 22), mats.wood);
-  dock.position.set(-54, 1.35, 90);
+  dock.position.set(-28, 1.15, 58);
   dock.rotation.y = 0.22;
   dock.receiveShadow = true;
   root.add(dock);
 
   const boatCoords = [
-    [-42, 82, 0.6], [-26, 68, -0.4], [-72, 64, 1.1],
-    [48, 32, -0.8], [76, -12, 0.45], [-88, -10, 0.9],
-    [-2, 34, -0.5], [10, 18, 0.35],
+    [-12, 32, 0.6], [8, 22, -0.4], [-34, 16, 1.1],
+    [48, 32, -0.8], [58, -8, 0.45], [-76, 18, 0.9],
+    [-58, 4, -0.5], [24, 42, 0.35],
   ];
   const boats = [];
   for (let i = 0; i < boatCoords.length; i++) {
     const [bx, bz, rot] = boatCoords[i];
+    if (getTerrainHeight(bx, bz) > -0.6) continue;
     const b = new THREE.Group();
     const hull = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.1, 7.0), mats.whitewash);
     hull.position.y = 0.55;
@@ -713,9 +714,9 @@ function buildSolsticeObservatory(root, mats) {
   coreOrb.position.y = armillaryY;
   g.add(coreOrb);
 
-  for (let i = 0; i < 16; i++) {
-    const t = i / 15;
-    const sz = -134 - t * 22;
+  for (let i = 0; i < 14; i++) {
+    const t = i / 13;
+    const sz = -126 - t * 25;
     const sy = getTerrainHeight(16, sz);
     const step = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.9, 1.8), mats.limestone);
     step.position.set(16, sy - 0.1, sz);

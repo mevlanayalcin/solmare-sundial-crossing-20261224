@@ -28,8 +28,8 @@ export const HIGHWAY_NODES = [
 export const OBSERVATORY_ROAD_NODES = [
   { x: 24, z: -64 },
   { x: 38, z: -96 },
-  { x: 22, z: -126 },
-  { x: 16, z: -136 },
+  { x: 22, z: -120 },
+  { x: 16, z: -126 },
 ];
 
 export const CAUSEWAY_TRAIL_NODES = [
@@ -96,8 +96,8 @@ export const LANDMARK_DEFS = [
     x: 16,
     z: -170,
     shrineX: 16,
-    shrineZ: -156,
-    elevationHint: '42m',
+    shrineZ: -142,
+    elevationHint: '34m',
     description: 'Gilded brass armillary dome crowning the summit of Solmare.',
   },
 ];
@@ -260,7 +260,8 @@ export function getTerrainHeight(x, z) {
   flatten(-146, -74, 16, 32, 27.0);
   flatten(-130, -64, 8, 18, 25.4);
   flatten(16, -170, 16, 30, 41.5);
-  flatten(16, -134, 9, 20, 27.0);
+  flatten(16, -126, 8, 18, 26.5);
+  flatten(16, -142, 7.5, 14, 33.5);
   flatten(-46, 168, 9, 20, 21.0);
 
   const causewaySeg = distToPolyline(x, z, CAUSEWAY_TRAIL_NODES.slice(1, 5));
@@ -270,10 +271,16 @@ export function getTerrainHeight(x, z) {
     h = h * (1 - k) + deck * k;
   }
 
-  if (Math.abs(x - 16) < 9 && z <= -132 && z >= -160) {
-    const t = Math.max(0, Math.min(1, (-132 - z) / 28));
-    const k = 1 - smoothstep(4.5, 9, Math.abs(x - 16));
-    const stairY = 27.0 + t * 14.2;
+  if (Math.abs(x - 16) < 8 && z <= -126 && z >= -137) {
+    const t = Math.max(0, Math.min(1, (-126 - z) / 11));
+    const k = 1 - smoothstep(4.2, 8, Math.abs(x - 16));
+    const stairY = 26.5 + t * 7.0;
+    h = h * (1 - k) + stairY * k;
+  }
+  if (Math.abs(x - 16) < 8 && z <= -147 && z >= -153) {
+    const t = Math.max(0, Math.min(1, (-147 - z) / 6));
+    const k = 1 - smoothstep(4.2, 8, Math.abs(x - 16));
+    const stairY = 33.5 + t * 8.0;
     h = h * (1 - k) + stairY * k;
   }
 
@@ -392,7 +399,7 @@ export function createTerrainSystem(scene) {
       tmpColor.lerp(cTrail, trailMask * 0.85);
     }
 
-    if (Math.abs(x - 16) < 5.6 && z <= -132 && z >= -160) {
+    if (Math.abs(x - 16) < 5.6 && z <= -126 && z >= -153) {
       tmpColor.lerp(cLimestone, 0.85);
     }
 

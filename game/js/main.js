@@ -154,11 +154,11 @@ export class SolmareGameApp {
       this.renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    window.addEventListener('blur', () => this.clearHeldInputs());
+    window.addEventListener('blur', () => { this.clearHeldInputs(); this.audio.updateEngine(false, 0); });
 
     window.addEventListener('keydown', (e) => {
       const code = e.code;
-      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) {
+      if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) {
         e.preventDefault();
       }
       if (!this.started && (code === 'Enter' || code === 'Space')) {
