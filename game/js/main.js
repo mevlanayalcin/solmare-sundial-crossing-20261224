@@ -428,7 +428,7 @@ export class SolmareGameApp {
   applyUrlShotPreset() {
     const params = new URLSearchParams(window.location.search);
     const shot = params.get('shot');
-    if (!shot) return;
+    if (!['vista', 'drive', 'shrine', 'map'].includes(shot)) return;
     this.fixedShotMode = shot;
     this.started = true;
     this.dom.titleOverlay.classList.add('hidden');

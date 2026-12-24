@@ -261,7 +261,7 @@ export function getTerrainHeight(x, z) {
   flatten(-130, -64, 8, 18, 25.4);
   flatten(16, -170, 16, 30, 41.5);
   flatten(16, -126, 8, 18, 26.5);
-  flatten(16, -142, 6.2, 10.2, 33.5);
+  flatten(16, -142, 7.2, 9.4, 33.5);
   flatten(-46, 168, 9, 20, 21.0);
 
   const causewaySeg = distToPolyline(x, z, CAUSEWAY_TRAIL_NODES.slice(1, 5));
@@ -271,14 +271,14 @@ export function getTerrainHeight(x, z) {
     h = h * (1 - k) + deck * k;
   }
 
-  if (Math.abs(x - 16) < 8 && z <= -126 && z >= -137) {
-    const t = Math.max(0, Math.min(1, (-126 - z) / 11));
+  if (Math.abs(x - 16) < 8 && z <= -126 && z >= -134.8) {
+    const t = Math.max(0, Math.min(1, (-126 - z) / 8.8));
     const k = 1 - smoothstep(4.2, 8, Math.abs(x - 16));
     const stairY = 26.5 + t * 7.0;
     h = h * (1 - k) + stairY * k;
   }
-  if (Math.abs(x - 16) < 8 && z <= -147.2 && z >= -152.5) {
-    const t = Math.max(0, Math.min(1, (-147.2 - z) / 5.3));
+  if (Math.abs(x - 16) < 8 && z <= -148.9 && z >= -151.8) {
+    const t = Math.max(0, Math.min(1, (-148.9 - z) / 2.9));
     const k = 1 - smoothstep(4.2, 8, Math.abs(x - 16));
     const stairY = 33.5 + t * 8.0;
     h = h * (1 - k) + stairY * k;
@@ -417,6 +417,7 @@ export function createTerrainSystem(scene) {
     metalness: 0.02,
   });
   const terrainMesh = new THREE.Mesh(geo, terrainMat);
+  terrainMesh.name = 'SolmareTerrainMesh';
   terrainMesh.receiveShadow = true;
   terrainMesh.castShadow = true;
   group.add(terrainMesh);

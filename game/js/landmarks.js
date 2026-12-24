@@ -663,8 +663,8 @@ function buildSolsticeObservatory(root, mats) {
   const g = new THREE.Group();
   g.position.set(ox, oy, oz);
 
-  const base1 = new THREE.Mesh(new THREE.CylinderGeometry(16.5, 18.2, 3.2, 24), mats.warmStone);
-  base1.position.y = 1.4;
+  const base1 = new THREE.Mesh(new THREE.CylinderGeometry(16.5, 18.2, 5.2, 24), mats.warmStone);
+  base1.position.y = 0.4;
   base1.receiveShadow = true;
   base1.castShadow = true;
   g.add(base1);
@@ -716,8 +716,8 @@ function buildSolsticeObservatory(root, mats) {
 
   // Two separate ceremonial stair flights keeping the flat Sundial Terrace (z=-137..-147) 100% clear
   const stairFlights = [
-    { startZ: -126.5, endZ: -135.8, count: 6 },
-    { startZ: -147.8, endZ: -152.0, count: 4 },
+    { startZ: -126.5, endZ: -134.8, count: 5 },
+    { startZ: -149.0, endZ: -151.6, count: 3 },
   ];
   for (const fl of stairFlights) {
     for (let i = 0; i < fl.count; i++) {
