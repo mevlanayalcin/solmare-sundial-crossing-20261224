@@ -163,7 +163,7 @@ export class SundialMissionTracker {
     }
   }
 
-  renderLandmarkList(focusPos, onSelect) {
+  renderLandmarkList(focusPos, onSelect, onRelay) {
     const ul = this.dom.landmarkList;
     ul.innerHTML = '';
     const active = this.getActiveLandmark();
@@ -178,9 +178,16 @@ export class SundialMissionTracker {
           <div class="landmark-item-name">${lm.name}</div>
           <div class="landmark-item-meta">${lm.region} • ${dist}m • Elev ${lm.elevationHint}</div>
         </div>
-        <span class="status-tag ${done ? 'status-done' : 'status-open'}">${done ? 'ALIGNED' : (isActive ? 'ROUTE' : 'OPEN')}</span>
+        ${done ? '<button type="button" class="relay-btn">RELAY ➜</button>' : `<span class="status-tag status-open">${isActive ? 'ROUTE' : 'OPEN'}</span>`}
       `;
       li.addEventListener('click', () => onSelect(lm.id));
+      const relay = li.querySelector('.relay-btn');
+      if (relay && onRelay) {
+        relay.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          onRelay(lm.id);
+        });
+      }
       ul.appendChild(li);
     }
   }

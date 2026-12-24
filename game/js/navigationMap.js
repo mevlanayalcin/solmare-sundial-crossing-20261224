@@ -140,6 +140,73 @@ export class CartographyMapSystem {
     scene.add(this.routeGroup);
 
     this.routePoints = [];
+    this.fogLayer = null;
+  }
+
+  drawAtlasBase(ctx, w, h) {
+    ctx.drawImage(this.topoBase, 0, 0, w, h);
+    if (this.fogLayer) ctx.drawImage(this.fogLayer, 0, 0, w, h);
+  }
+
+  drawSkiffMarker(ctx, pos, w, h, scale) {
+    if (!pos) return;
+    const p = this.worldToCanvas(pos.x, pos.z, w, h);
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#1f6f8b';
+    ctx.lineWidth = 1.4 * scale;
+    ctx.beginPath();
+    ctx.moveTo(-5 * scale, 1 * scale);
+    ctx.lineTo(5 * scale, 1 * scale);
+    ctx.lineTo(3 * scale, 4 * scale);
+    ctx.lineTo(-3 * scale, 4 * scale);
+    ctx.closePath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -6 * scale);
+    ctx.lineTo(4 * scale, -1 * scale);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawVistaMarkers(ctx, vistas, w, h, scale) {
+    if (!vistas) return;
+    for (const v of vistas) {
+      const p = this.worldToCanvas(v.def.x, v.def.z, w, h);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      if (v.found) {
+        ctx.strokeStyle = '#3b2a17';
+        ctx.lineWidth = 1.4 * scale;
+        ctx.beginPath();
+        ctx.moveTo(0, 4 * scale);
+        ctx.lineTo(0, -7 * scale);
+        ctx.stroke();
+        ctx.fillStyle = '#f6bf4f';
+        ctx.beginPath();
+        ctx.moveTo(0, -7 * scale);
+        ctx.lineTo(7 * scale, -4.5 * scale);
+        ctx.lineTo(0, -2 * scale);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.strokeStyle = 'rgba(92, 64, 34, 0.75)';
+        ctx.setLineDash([2 * scale, 2 * scale]);
+        ctx.lineWidth = 1.2 * scale;
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.5 * scale, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(92, 64, 34, 0.85)';
+        ctx.font = `800 ${Math.round(7 * scale)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('?', 0, 0.5);
+      }
+      ctx.restore();
+    }
   }
 
   worldToCanvas(wx, wz, width, height) {
@@ -399,14 +466,15 @@ export class CartographyMapSystem {
     const w = this.minimapCanvas.width;
     const h = this.minimapCanvas.height;
     ctx.clearRect(0, 0, w, h);
-    ctx.drawImage(this.topoBase, 0, 0, w, h);
+    this.drawAtlasBase(ctx, w, h);
 
     if (this.routePoints.length >= 2) {
       this.strokePolyline(ctx, this.routePoints, w, h, '#facc15', 2.8, [5, 4]);
     }
 
+    this.drawVistaMarkers(ctx, state.vistas, w, h, 1);
     for (const sh of state.shards) {
-      if (sh.collected) continue;
+      if (sh.collected || sh.hinted === false) continue;
       const p = this.worldToCanvas(sh.x, sh.z, w, h);
       ctx.fillStyle = '#2dd4bf';
       ctx.beginPath();
@@ -440,6 +508,7 @@ export class CartographyMapSystem {
       ctx.restore();
     }
 
+    this.drawSkiffMarker(ctx, state.skiffPos, w, h, 1);
     const rv = this.worldToCanvas(state.roverPos.x, state.roverPos.z, w, h);
     ctx.fillStyle = '#f97316';
     ctx.strokeStyle = '#ffffff';
@@ -470,7 +539,7 @@ export class CartographyMapSystem {
     const w = this.worldCanvas.width;
     const h = this.worldCanvas.height;
     ctx.clearRect(0, 0, w, h);
-    ctx.drawImage(this.topoBase, 0, 0, w, h);
+    this.drawAtlasBase(ctx, w, h);
 
     ctx.save();
     ctx.font = 'italic 700 12.5px "Segoe UI", sans-serif';
@@ -487,8 +556,9 @@ export class CartographyMapSystem {
       this.strokePolyline(ctx, this.routePoints, w, h, '#facc15', 4.0, [10, 7]);
     }
 
+    this.drawVistaMarkers(ctx, state.vistas, w, h, 1.7);
     for (const sh of state.shards) {
-      if (sh.collected) continue;
+      if (sh.collected || sh.hinted === false) continue;
       const p = this.worldToCanvas(sh.x, sh.z, w, h);
       ctx.fillStyle = '#2dd4bf';
       ctx.strokeStyle = '#0f172a';
@@ -543,6 +613,7 @@ export class CartographyMapSystem {
       ctx.restore();
     }
 
+    this.drawSkiffMarker(ctx, state.skiffPos, w, h, 1.7);
     const rv = this.worldToCanvas(state.roverPos.x, state.roverPos.z, w, h);
     ctx.save();
     ctx.fillStyle = '#f97316';

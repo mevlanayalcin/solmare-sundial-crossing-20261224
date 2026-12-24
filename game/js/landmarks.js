@@ -7,7 +7,7 @@ import {
   getBridgeDeckHeight,
   getTerrainHeight,
   getSurfaceHeight,
-  getRoadDistance,
+  VILLA_LAYOUT,
 } from './worldTerrain.js';
 
 function createStoneBlockTexture() {
@@ -110,7 +110,7 @@ export function buildArchipelagoLandmarks(scene) {
   const windmillRotors = buildWindmillRidge(root, mats);
   buildSunkenAmphitheater(root, mats);
   const observatoryRig = buildSolsticeObservatory(root, mats);
-  buildCoastalFoliageAndBollards(root, mats);
+  buildHighwayBollards(root, mats);
   const gulls = buildSeaGulls(root);
 
   const shrines = new Map();
@@ -471,21 +471,13 @@ function addMediterraneanVilla(root, mats, vx, vz, w, h, d, rot) {
 }
 
 function buildHarborVillageAndBoats(root, mats) {
-  const villas = [
-    [-70, 114, 7.2, 5.2, 6.0, 0.25],
-    [-61, 108, 6.4, 6.4, 5.8, -0.18],
-    [-82, 126, 6.8, 4.8, 5.6, 0.4],
-    [-51, 115, 7.6, 5.0, 6.2, -0.35],
-    [-66, 130, 8.0, 5.8, 6.6, 0.1],
-    [-38, 134, 6.5, 4.8, 5.8, -0.22],
-  ];
-  for (const [vx, vz, w, h, d, rot] of villas) {
+  for (const [vx, vz, w, h, d, rot] of VILLA_LAYOUT) {
     addMediterraneanVilla(root, mats, vx, vz, w, h, d, rot);
   }
 
-  const dock = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.7, 22), mats.wood);
-  dock.position.set(-28, 1.15, 58);
-  dock.rotation.y = 0.22;
+  const dock = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.5, 15), mats.wood);
+  dock.position.set(-12.6, 0.9, 49.6);
+  dock.rotation.y = 2.47;
   dock.receiveShadow = true;
   root.add(dock);
 
@@ -845,71 +837,7 @@ function createSunShard(spot, mats) {
   };
 }
 
-function buildCoastalFoliageAndBollards(root, mats) {
-  let seed = 20261224;
-  const rand = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-
-  const trunkGeo = new THREE.CylinderGeometry(0.22, 0.36, 2.2, 6);
-  const cypressGeo = new THREE.ConeGeometry(1.25, 8.6, 8);
-  const pineCrownGeo = new THREE.SphereGeometry(3.2, 9, 7);
-  const boulderGeo = new THREE.DodecahedronGeometry(2.1, 0);
-
-  for (let i = 0; i < 185; i++) {
-    const x = (rand() - 0.5) * 440;
-    const z = (rand() - 0.5) * 420;
-    const y = getTerrainHeight(x, z);
-    if (y < 4.5 || y > 36) continue;
-    const rd = getRoadDistance(x, z);
-    if (rd.any < 9.5) continue;
-
-    let tooClose = false;
-    for (const lm of LANDMARK_DEFS) {
-      if (Math.hypot(x - lm.x, z - lm.z) < 26 || Math.hypot(x - lm.shrineX, z - lm.shrineZ) < 12) {
-        tooClose = true;
-        break;
-      }
-    }
-    if (tooClose) continue;
-
-    const kind = rand();
-    if (kind < 0.5) {
-      const sc = 0.85 + rand() * 0.55;
-      const t = new THREE.Group();
-      t.position.set(x, y, z);
-      const tr = new THREE.Mesh(trunkGeo, mats.wood);
-      tr.position.y = 1.0;
-      const cr = new THREE.Mesh(cypressGeo, mats.cypress);
-      cr.position.y = 5.4 * sc;
-      cr.scale.set(sc, sc, sc);
-      cr.castShadow = true;
-      t.add(tr, cr);
-      root.add(t);
-    } else if (kind < 0.84) {
-      const sc = 0.85 + rand() * 0.5;
-      const t = new THREE.Group();
-      t.position.set(x, y, z);
-      const tr = new THREE.Mesh(trunkGeo, mats.wood);
-      tr.scale.set(1.1, 2.1 * sc, 1.1);
-      tr.position.y = 2.1 * sc;
-      const cr = new THREE.Mesh(pineCrownGeo, mats.pine);
-      cr.scale.set(1.15 * sc, 0.48 * sc, 1.15 * sc);
-      cr.position.y = 4.6 * sc;
-      cr.castShadow = true;
-      t.add(tr, cr);
-      root.add(t);
-    } else {
-      const b = new THREE.Mesh(boulderGeo, mats.warmStone);
-      b.position.set(x, y + 0.5, z);
-      b.scale.set(0.8 + rand() * 1.1, 0.6 + rand() * 0.6, 0.8 + rand() * 1.1);
-      b.rotation.set(rand(), rand() * 3, rand());
-      b.castShadow = true;
-      root.add(b);
-    }
-  }
-
+function buildHighwayBollards(root, mats) {
   const bollardGeo = new THREE.CylinderGeometry(0.24, 0.3, 1.35, 7);
   const capGeo = new THREE.SphereGeometry(0.28, 7, 6);
   for (let i = 0; i < HIGHWAY_NODES.length - 1; i++) {

@@ -13,9 +13,9 @@
 
     <header id="hud-top">
       <section id="mission-card" class="hud-panel">
-        <div class="mission-eyebrow">EXPEDITION • SOLMARE ARCHIPELAGO</div>
+        <div class="mission-eyebrow">SOLMARE EXPEDITION</div>
         <div class="mission-title-row">
-          <h1 id="mission-title">Align the 5 Sundial Beacons</h1>
+          <h1 id="mission-title">Align the Sundials</h1>
           <span id="mission-count" class="badge-gold">0 / 5</span>
         </div>
         <div id="mission-target" class="mission-sub">Next: Cape Faro Lighthouse • 92m</div>
@@ -64,7 +64,7 @@
           <span id="speed-readout">0 KM/H</span>
         </div>
         <div class="boost-row">
-          <span class="boost-label">STAMINA / BOOST</span>
+          <span class="boost-label">STAMINA</span>
           <div class="boost-track"><div id="boost-fill"></div></div>
         </div>
         <div id="controls-strip">
@@ -72,7 +72,7 @@
           <span><b>Mouse</b> Orbit</span>
           <span><b>Shift</b> Sprint/Boost</span>
           <span><b>Space</b> Jump/Brake</span>
-          <span><b>E</b> Rover/Interact</span>
+          <span><b>E</b> Rover/Skiff/Interact</span>
           <span><b>M</b> World Map</span>
         </div>
       </div>
@@ -100,7 +100,9 @@
             <span><i class="swatch sw-route"></i>Active Waypoint Route</span>
             <span><i class="dot dot-player"></i>Explorer</span>
             <span><i class="dot dot-rover"></i>Sirocco Rover</span>
+            <span><i class="dot dot-skiff"></i>Salt Skiff</span>
             <span><i class="dot dot-shard"></i>Sun Shard</span>
+            <span><i class="swatch sw-vista"></i>Vista Cairn</span>
           </div>
         </div>
         <aside class="map-sidebar">
@@ -114,8 +116,9 @@
             <ul id="landmark-list"></ul>
           </div>
           <div class="sidebar-section">
-            <div class="sidebar-label">ROUTES</div>
-            <p class="sidebar-note">Cross Solmare Strait via the northern <b>Arch Bridge</b> highway or explore the eastern <b>Coral Causeway</b> shortcut for hidden Sun Shards.</p>
+            <div class="sidebar-label">VISTA CAIRNS</div>
+            <ul id="vista-list"></ul>
+            <p class="sidebar-note">Climb to a cairn to ink the coast and spot Sun Shards. Aligned sundials offer <b>RELAY</b> travel.</p>
           </div>
         </aside>
       </div>
@@ -126,14 +129,14 @@
         <div class="title-crest">☀ SOLMARE ARCHIPELAGO</div>
         <h1 class="title-main">THE SUNDIAL CROSSING</h1>
         <p class="title-copy">
-          Explore a sunlit Mediterranean archipelago on foot and behind the wheel of your Sirocco Rover.
+          Explore a sunlit Mediterranean archipelago on foot, behind the wheel of your Sirocco Rover, or under the sail of the Salt Skiff.
           Follow the coastal highway across Solmare Arch Bridge, climb cliffside ruins, discover hidden Sun Shards,
-          and align all five ancient Sundial Beacons.
+          chart the uninked atlas from six vista cairns, and align all five ancient Sundial Beacons.
         </p>
         <div class="title-pillars">
-          <div><b>On Foot &amp; Rover</b><span>Seamless [E] boarding</span></div>
+          <div><b>Foot, Rover &amp; Skiff</b><span>Seamless [E] boarding by land or sea</span></div>
           <div><b>5 Landmarks</b><span>Bridge, Lighthouse, Windmills, Ruins, Observatory</span></div>
-          <div><b>Live Atlas</b><span>Interactive [M] topographic map &amp; routes</span></div>
+          <div><b>Living Atlas</b><span>Chart the map [M], plot routes, relay between sundials</span></div>
         </div>
         <button id="btn-start-game" type="button">BEGIN EXPEDITION</button>
       </div>

@@ -1,14 +1,14 @@
 :root {
-  --navy-bg: rgba(14, 29, 46, 0.84);
+  --navy-bg: rgba(12, 27, 43, 0.66);
   --navy-deep: rgba(10, 22, 36, 0.94);
-  --border-gold: rgba(246, 193, 92, 0.48);
+  --border-gold: rgba(246, 193, 92, 0.32);
   --border-soft: rgba(255, 250, 236, 0.18);
   --ivory: #faf5e8;
   --ivory-muted: #d5ccb8;
   --gold: #f6bf4f;
   --terracotta: #e46c43;
   --turquoise: #2dd4bf;
-  --shadow: 0 10px 28px rgba(7, 16, 28, 0.42);
+  --shadow: 0 6px 18px rgba(7, 16, 28, 0.28);
 }
 
 html, body, *, *::before, *::after {
@@ -42,7 +42,7 @@ html, body {
 
 .hud-panel {
   background: var(--navy-bg);
-  border: 1.5px solid var(--border-gold);
+  border: 1px solid var(--border-gold);
   border-radius: 12px;
   box-shadow: var(--shadow);
   backdrop-filter: blur(8px);
@@ -62,8 +62,8 @@ html, body {
 }
 
 #mission-card {
-  width: 326px;
-  padding: 12px 15px;
+  width: 304px;
+  padding: 10px 13px;
   pointer-events: auto;
 }
 
@@ -128,14 +128,20 @@ html, body {
   margin-top: 7px;
   display: flex;
   justify-content: space-between;
+  gap: 8px;
+  white-space: nowrap;
+  overflow: hidden;
   font-size: 11px;
   font-weight: 600;
   color: var(--ivory-muted);
 }
 
 #compass-bar {
-  width: 310px;
-  padding: 7px 14px 6px;
+  width: 380px;
+  padding: 4px 14px 2px;
+  background: linear-gradient(90deg, transparent, rgba(12, 27, 43, 0.5) 18%, rgba(12, 27, 43, 0.5) 82%, transparent);
+  border: none;
+  box-shadow: none;
   text-align: center;
   position: relative;
 }
@@ -235,6 +241,7 @@ html, body {
 .dot-player { background: #38bdf8; border: 1.5px solid #fff; }
 .dot-rover { background: #f97316; border: 1.5px solid #fff; }
 .dot-goal { background: #facc15; border: 1.5px solid #1e293b; }
+.dot-skiff { background: #ffffff; border: 1.5px solid #1f6f8b; }
 .dot-shard { background: #2dd4bf; border: 1.5px solid #fff; }
 
 #banner-toast {
@@ -326,8 +333,8 @@ html, body {
 }
 
 #mode-panel {
-  padding: 10px 14px;
-  min-width: 470px;
+  padding: 8px 12px;
+  min-width: 360px;
   pointer-events: auto;
 }
 
@@ -350,6 +357,12 @@ html, body {
   background: rgba(45, 212, 191, 0.22);
   border: 1.5px solid var(--turquoise);
   color: #99f6e4;
+}
+
+.mode-boat {
+  background: rgba(56, 189, 248, 0.24);
+  border: 1.5px solid #7dd3fc;
+  color: #e0f2fe;
 }
 
 .mode-rover {
@@ -396,11 +409,11 @@ html, body {
 }
 
 #controls-strip {
-  margin-top: 7px;
+  margin-top: 6px;
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  font-size: 11px;
+  gap: 8px;
+  font-size: 10.5px;
   color: var(--ivory-muted);
 }
 
@@ -510,6 +523,8 @@ button {
   vertical-align: middle;
 }
 
+.sw-vista { background: #f6bf4f; clip-path: polygon(0 0, 100% 35%, 0 70%); }
+
 .sw-road { background: #e8cfa6; }
 .sw-trail { background: #d49d6a; }
 .sw-route { background: #facc15; }
@@ -598,6 +613,33 @@ button {
   font-weight: 900;
   padding: 2px 7px;
   border-radius: 999px;
+}
+
+#vista-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ivory-muted);
+}
+
+.vista-item.found {
+  color: var(--gold);
+}
+
+.relay-btn {
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #2dd4bf, #0e9f9a);
+  color: #06222a;
+  cursor: pointer;
 }
 
 .status-done {

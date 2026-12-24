@@ -102,6 +102,15 @@ export const LANDMARK_DEFS = [
   },
 ];
 
+export const VILLA_LAYOUT = [
+  [-70, 114, 7.2, 5.2, 6.0, 0.25],
+  [-61, 108, 6.4, 6.4, 5.8, -0.18],
+  [-82, 126, 6.8, 4.8, 5.6, 0.4],
+  [-51, 115, 7.6, 5.0, 6.2, -0.35],
+  [-66, 130, 8.0, 5.8, 6.6, 0.1],
+  [-38, 134, 6.5, 4.8, 5.8, -0.22],
+];
+
 export const SHARD_SPOTS = [
   { id: 's1', x: -64, z: 130, label: 'Harbor Overlook' },
   { id: 's2', x: 34, z: 122, label: 'Coral Spit' },
@@ -352,6 +361,11 @@ export function createTerrainSystem(scene) {
   const cLimestone = new THREE.Color('#e3d4b4');
   const cRoad = new THREE.Color('#dfc098');
   const cTrail = new THREE.Color('#cb9665');
+  const cDryGrass = new THREE.Color('#bba95c');
+  const cLush = new THREE.Color('#4f8c3f');
+  const cSeabed = new THREE.Color('#d8caa0');
+  const cSeabedDeep = new THREE.Color('#5d8a86');
+  const cCliffDark = new THREE.Color('#a8774c');
   const tmpColor = new THREE.Color();
   const nrm = new THREE.Vector3();
 
@@ -373,22 +387,26 @@ export function createTerrainSystem(scene) {
     const pBridge = getBridgeProjection(x, z);
     const underBridge = pBridge.t > 0.04 && pBridge.t < 0.96 && Math.abs(pBridge.perp) < 12;
 
-    if (y < 0.35) {
-      tmpColor.copy(cWetSand);
+    const meadow = 0.5 + 0.5 * valueNoise2D(x * 1.7 + 40, z * 1.7 - 25);
+    const grassTone = cGrass.clone().lerp(cOlive, (0.5 + 0.5 * Math.sin(x * 0.045 + z * 0.038)) * 0.5);
+    grassTone.lerp(cDryGrass, smoothstep(0.55, 0.85, meadow) * 0.75);
+    grassTone.lerp(cLush, smoothstep(0.35, 0.1, meadow) * 0.6);
+    if (y < -6) {
+      tmpColor.copy(cSeabedDeep).lerp(cSeabed, smoothstep(-16, -6, y));
+    } else if (y < 0.35) {
+      tmpColor.copy(cSeabed).lerp(cWetSand, smoothstep(-6, 0.35, y));
     } else if (y < 2.8) {
       tmpColor.copy(cWetSand).lerp(cSand, smoothstep(0.35, 2.8, y));
     } else if (y < 28) {
-      const grassMix = smoothstep(2.8, 6.0, y);
-      const oliveVar = 0.5 + 0.5 * Math.sin(x * 0.045 + z * 0.038);
-      tmpColor.copy(cSand).lerp(cGrass.clone().lerp(cOlive, oliveVar * 0.55), grassMix);
+      tmpColor.copy(cSand).lerp(grassTone, smoothstep(2.8, 5.2, y));
     } else {
-      const peakMix = smoothstep(26, 39, y);
-      tmpColor.copy(cGrass).lerp(cLimestone, peakMix);
+      tmpColor.copy(grassTone).lerp(cLimestone, smoothstep(26, 39, y));
     }
 
     if (slope > 0.14 && y > 1.2) {
       const cliffMix = smoothstep(0.14, 0.36, slope);
-      tmpColor.lerp(y > 24 ? cLimestone : cCliff, cliffMix * 0.92);
+      const strata = 0.5 + 0.5 * Math.sin(y * 1.35 + x * 0.02);
+      tmpColor.lerp((y > 24 ? cLimestone : cCliff).clone().lerp(cCliffDark, strata * 0.35), cliffMix * 0.94);
     }
 
     if (!underBridge && y > 1.6 && roads.highway < 5.6) {
@@ -422,147 +440,10 @@ export function createTerrainSystem(scene) {
   terrainMesh.castShadow = true;
   group.add(terrainMesh);
 
-  const waterGeo = new THREE.PlaneGeometry(2400, 2400, 96, 96);
-  waterGeo.rotateX(-Math.PI / 2);
-  const waterUniforms = {
-    uTime: { value: 0 },
-    uSunDir: { value: new THREE.Vector3(0.58, 0.66, 0.48).normalize() },
-    uDeepColor: { value: new THREE.Color('#0c698b') },
-    uShallowColor: { value: new THREE.Color('#27c1be') },
-    uFoamColor: { value: new THREE.Color('#eefcf9') },
-  };
-  const waterMat = new THREE.ShaderMaterial({
-    uniforms: waterUniforms,
-    transparent: true,
-    vertexShader: `
-      uniform float uTime;
-      varying vec3 vWorldPos;
-      void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        float w1 = sin(wp.x * 0.06 + uTime * 1.4) * 0.16;
-        float w2 = cos(wp.z * 0.075 - uTime * 1.15) * 0.14;
-        wp.y += w1 + w2;
-        vWorldPos = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }
-    `,
-    fragmentShader: `
-      uniform float uTime;
-      uniform vec3 uSunDir;
-      uniform vec3 uDeepColor;
-      uniform vec3 uShallowColor;
-      uniform vec3 uFoamColor;
-      varying vec3 vWorldPos;
-      void main() {
-        vec2 p = vWorldPos.xz;
-        float ripple1 = sin(p.x * 0.16 + p.y * 0.11 + uTime * 1.9);
-        float ripple2 = cos(p.x * 0.24 - p.y * 0.19 - uTime * 1.5);
-        float wave = (ripple1 + ripple2) * 0.5;
-
-        float distCenter = length(p);
-        float shallowFactor = 1.0 - smoothstep(70.0, 320.0, distCenter);
-        vec3 col = mix(uDeepColor, uShallowColor, clamp(shallowFactor * 0.78 + wave * 0.09, 0.0, 1.0));
-
-        vec3 N = normalize(vec3(ripple1 * 0.12, 1.0, ripple2 * 0.12));
-        vec3 V = normalize(cameraPosition - vWorldPos);
-        vec3 H = normalize(uSunDir + V);
-        float spec = pow(max(dot(N, H), 0.0), 42.0);
-        col += vec3(1.0, 0.96, 0.82) * spec * 0.65;
-
-        float foam = smoothstep(0.76, 0.96, wave);
-        col = mix(col, uFoamColor, foam * 0.18);
-
-        float fogDist = length(cameraPosition - vWorldPos);
-        float fogMix = smoothstep(260.0, 920.0, fogDist);
-        col = mix(col, vec3(0.74, 0.90, 0.97), fogMix);
-        gl_FragColor = vec4(col, 0.94);
-      }
-    `,
-  });
-  const waterMesh = new THREE.Mesh(waterGeo, waterMat);
-  waterMesh.position.y = SEA_LEVEL;
-  group.add(waterMesh);
-
-  const foamGroup = new THREE.Group();
-  const foamMat = new THREE.MeshBasicMaterial({ color: '#ecfdfb', transparent: true, opacity: 0.45 });
-  for (let gx = -240; gx <= 240; gx += 12) {
-    for (let gz = -220; gz <= 220; gz += 12) {
-      const h = getTerrainHeight(gx, gz);
-      if (h > -0.8 && h < 0.75) {
-        const ring = new THREE.Mesh(new THREE.RingGeometry(2.2, 4.1, 10), foamMat);
-        ring.rotation.x = -Math.PI / 2;
-        ring.position.set(gx, 0.12, gz);
-        foamGroup.add(ring);
-      }
-    }
-  }
-  group.add(foamGroup);
-
-  const skyGeo = new THREE.SphereGeometry(1150, 28, 18);
-  const skyMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    uniforms: {
-      uTopColor: { value: new THREE.Color('#2378c3') },
-      uMidColor: { value: new THREE.Color('#74c2ea') },
-      uHorizonColor: { value: new THREE.Color('#fce9c5') },
-    },
-    vertexShader: `
-      varying vec3 vDir;
-      void main() {
-        vDir = normalize(position);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 uTopColor;
-      uniform vec3 uMidColor;
-      uniform vec3 uHorizonColor;
-      varying vec3 vDir;
-      void main() {
-        float h = clamp(vDir.y, 0.0, 1.0);
-        vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.24, h));
-        col = mix(col, uTopColor, smoothstep(0.24, 0.85, h));
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `,
-  });
-  group.add(new THREE.Mesh(skyGeo, skyMat));
-
-  const clouds = [];
-  const cloudMat = new THREE.MeshLambertMaterial({ color: '#fffbf2', transparent: true, opacity: 0.88 });
-  const cloudSeeds = [
-    [-210, 138, -240, 1.3], [140, 152, -290, 1.5], [270, 132, -80, 1.15],
-    [-290, 145, 45, 1.25], [20, 165, -340, 1.6], [230, 140, 175, 1.2],
-    [-160, 136, 220, 1.1],
-  ];
-  for (const [cx, cy, cz, sc] of cloudSeeds) {
-    const c = new THREE.Group();
-    const puffs = [
-      [0, 0, 0, 18], [16, -2, 4, 14], [-15, -3, -3, 13], [6, 5, -5, 12], [-7, 4, 6, 11],
-    ];
-    for (const [px, py, pz, r] of puffs) {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), cloudMat);
-      m.position.set(px, py, pz);
-      m.scale.set(1.35, 0.56, 1.0);
-      c.add(m);
-    }
-    c.position.set(cx, cy, cz);
-    c.scale.setScalar(sc);
-    group.add(c);
-    clouds.push(c);
-  }
-
   scene.add(group);
 
   return {
     group,
-    update(dt, elapsed) {
-      waterUniforms.uTime.value = elapsed;
-      for (let i = 0; i < clouds.length; i++) {
-        clouds[i].position.x += dt * (2.2 + (i % 3) * 0.7);
-        if (clouds[i].position.x > 460) clouds[i].position.x = -460;
-      }
-    },
+    update() {},
   };
 }
