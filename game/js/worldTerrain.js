@@ -261,7 +261,7 @@ export function getTerrainHeight(x, z) {
   flatten(-130, -64, 8, 18, 25.4);
   flatten(16, -170, 16, 30, 41.5);
   flatten(16, -126, 8, 18, 26.5);
-  flatten(16, -142, 7.2, 9.4, 33.5);
+  flatten(16, -142, 8.6, 9.4, 33.5);
   flatten(-46, 168, 9, 20, 21.0);
 
   const causewaySeg = distToPolyline(x, z, CAUSEWAY_TRAIL_NODES.slice(1, 5));
