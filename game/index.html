@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Solmare — The Sundial Crossing</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="viewport">
+    <canvas id="game-canvas"></canvas>
+
+    <header id="hud-top">
+      <section id="mission-card" class="hud-panel">
+        <div class="mission-eyebrow">EXPEDITION • SOLMARE ARCHIPELAGO</div>
+        <div class="mission-title-row">
+          <h1 id="mission-title">Align the 5 Sundial Beacons</h1>
+          <span id="mission-count" class="badge-gold">0 / 5</span>
+        </div>
+        <div id="mission-target" class="mission-sub">Next: Cape Faro Lighthouse • 92m</div>
+        <div class="mission-bar-track"><div id="mission-bar-fill"></div></div>
+        <div class="mission-meta-row">
+          <span id="shard-counter">Sun Shards: 0 / 8</span>
+          <span id="region-label">Golden Cliff Overlook</span>
+        </div>
+      </section>
+
+      <nav id="compass-bar" class="hud-panel" aria-label="Compass">
+        <div id="compass-strip"></div>
+        <div id="compass-caret">▼</div>
+        <div id="compass-heading">N • 000°</div>
+      </nav>
+
+      <aside id="minimap-shell" class="hud-panel">
+        <div class="minimap-header">
+          <span>SOLMARE MAP</span>
+          <span class="keycap">M</span>
+        </div>
+        <canvas id="minimap-canvas" width="212" height="212"></canvas>
+        <div class="minimap-legend">
+          <span class="dot dot-player"></span>Explorer
+          <span class="dot dot-rover"></span>Rover
+          <span class="dot dot-goal"></span>Route
+        </div>
+      </aside>
+    </header>
+
+    <div id="banner-toast" class="hidden" role="status">
+      <div id="banner-kicker">SUNDIAL ALIGNED</div>
+      <div id="banner-heading">Cape Faro Lighthouse</div>
+      <div id="banner-detail">Solar relay beam linked across the strait</div>
+    </div>
+
+    <div id="interact-prompt" class="hidden">
+      <span class="keycap-lg">E</span>
+      <span id="interact-text">Board Sirocco Rover</span>
+    </div>
+
+    <footer id="hud-bottom">
+      <div id="mode-panel" class="hud-panel">
+        <div class="mode-row">
+          <span id="mode-badge" class="mode-pill mode-foot">ON FOOT</span>
+          <span id="speed-readout">0 KM/H</span>
+        </div>
+        <div class="boost-row">
+          <span class="boost-label">STAMINA / BOOST</span>
+          <div class="boost-track"><div id="boost-fill"></div></div>
+        </div>
+        <div id="controls-strip">
+          <span><b>WASD</b> Move</span>
+          <span><b>Mouse</b> Orbit</span>
+          <span><b>Shift</b> Sprint/Boost</span>
+          <span><b>Space</b> Jump/Brake</span>
+          <span><b>E</b> Rover/Interact</span>
+          <span><b>M</b> World Map</span>
+        </div>
+      </div>
+
+      <div id="quick-actions" class="hud-panel">
+        <button id="btn-toggle-map" type="button">Map [M]</button>
+        <button id="btn-toggle-audio" type="button">Audio On</button>
+      </div>
+    </footer>
+
+    <section id="world-map-overlay" class="hidden" aria-label="World Map">
+      <div class="map-frame">
+        <div class="map-main">
+          <div class="map-titlebar">
+            <div>
+              <div class="mission-eyebrow">CARTOGRAPHIC ATLAS • CLICK LANDMARK TO SET ROUTE</div>
+              <h2>Solmare Archipelago — Sundial Crossing</h2>
+            </div>
+            <button id="btn-close-map" type="button">Close [M]</button>
+          </div>
+          <canvas id="world-map-canvas" width="680" height="540"></canvas>
+          <div class="map-footer-legend">
+            <span><i class="swatch sw-road"></i>Coastal Highway &amp; Viaduct</span>
+            <span><i class="swatch sw-trail"></i>Causeway &amp; Ridge Trails</span>
+            <span><i class="swatch sw-route"></i>Active Waypoint Route</span>
+            <span><i class="dot dot-player"></i>Explorer</span>
+            <span><i class="dot dot-rover"></i>Sirocco Rover</span>
+            <span><i class="dot dot-shard"></i>Sun Shard</span>
+          </div>
+        </div>
+        <aside class="map-sidebar">
+          <div class="sidebar-section">
+            <div class="sidebar-label">EXPEDITION PROGRESS</div>
+            <div id="map-progress-big" class="progress-big">0 / 5 Sundials</div>
+            <div id="map-stats-line" class="sidebar-sub">On foot: 0m • Rover: 0m • Shards: 0/8</div>
+          </div>
+          <div class="sidebar-section">
+            <div class="sidebar-label">LANDMARKS &amp; WAYPOINTS</div>
+            <ul id="landmark-list"></ul>
+          </div>
+          <div class="sidebar-section">
+            <div class="sidebar-label">ROUTES</div>
+            <p class="sidebar-note">Cross Solmare Strait via the northern <b>Arch Bridge</b> highway or explore the eastern <b>Coral Causeway</b> shortcut for hidden Sun Shards.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="title-overlay">
+      <div class="title-card">
+        <div class="title-crest">☀ SOLMARE ARCHIPELAGO</div>
+        <h1 class="title-main">THE SUNDIAL CROSSING</h1>
+        <p class="title-copy">
+          Explore a sunlit Mediterranean archipelago on foot and behind the wheel of your Sirocco Rover.
+          Follow the coastal highway across Solmare Arch Bridge, climb cliffside ruins, discover hidden Sun Shards,
+          and align all five ancient Sundial Beacons.
+        </p>
+        <div class="title-pillars">
+          <div><b>On Foot &amp; Rover</b><span>Seamless [E] boarding</span></div>
+          <div><b>5 Landmarks</b><span>Bridge, Lighthouse, Windmills, Ruins, Observatory</span></div>
+          <div><b>Live Atlas</b><span>Interactive [M] topographic map &amp; routes</span></div>
+        </div>
+        <button id="btn-start-game" type="button">BEGIN EXPEDITION</button>
+      </div>
+    </section>
+
+    <section id="victory-overlay" class="hidden">
+      <div class="title-card victory-card">
+        <div class="title-crest">☀ ALL FIVE SUNDIALS ALIGNED</div>
+        <h2 class="title-main">SOLSTICE CONVERGENCE COMPLETE</h2>
+        <p id="victory-summary" class="title-copy"></p>
+        <div class="victory-actions">
+          <button id="btn-keep-exploring" type="button">KEEP EXPLORING</button>
+          <button id="btn-restart-game" type="button" class="btn-secondary">NEW EXPEDITION</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
