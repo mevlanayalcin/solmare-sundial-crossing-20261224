@@ -1,22 +1,220 @@
-import * as THREE from '../vendor/three.module.min.js';
+import * as THREE from './vendor/three.module.min.js';
 import {
   LANDMARK_DEFS,
-  SEA_LEVEL,
   createTerrainSystem,
   getSurfaceHeight,
-} from './worldTerrain.js';
-import { buildArchipelagoLandmarks } from './landmarks.js';
-import { ExplorerCharacter } from './characterController.js';
-import { SiroccoRover } from './vehicleController.js';
-import { ThirdPersonCameraRig } from './cameraRig.js';
-import { CartographyMapSystem } from './navigationMap.js';
-import { SundialMissionTracker } from './missionSystem.js';
-import { ProceduralAudioEngine } from './audioEngine.js';
-import { createSkyAtmosphere } from './skyAtmosphere.js';
-import { createSeaSurface } from './seaSurface.js';
-import { buildVegetation } from './vegetation.js';
-import { DiscoveryAtlas } from './discoveryAtlas.js';
-import { SaltSkiff } from './sailingSkiff.js';
+  getTerrainHeight,
+} from './world/archipelago-heightfield.js';
+import { buildArchipelagoLandmarks } from './world/5-landmarks.js';
+import { ExplorerCharacter, SiroccoRover, SaltSkiff } from './travel/walk-drive-sail.js';
+import { CartographyMapSystem, DiscoveryAtlas } from './map/charted-map-and-dijkstra-route.js';
+import { SundialMissionTracker } from './sundials/each-dial-wakes-at-its-own-hour.js';
+import { HourOfTheSun, createSkyAtmosphere, formatHour } from './hour/you-turn-the-sun.js';
+import { createSeaSurface, waterLevel, setTideForHour } from './tide/the-sea-rises-with-the-sun.js';
+import { buildSandbarMarkers, tideCrossings, TIDE_ISLETS } from './tide/4-sandbars-dry-at-dawn-and-dusk.js';
+import { DIAL_HOURS, buildDialFaces, dialHourMatches } from './sundials/each-dial-wakes-at-its-own-hour.js';
+import { buildVegetation } from './world/flora-and-rocks.js';
+
+class ThirdPersonCameraRig {
+  constructor(camera) {
+    this.camera = camera;
+    this.yaw = -0.18;
+    this.pitch = 0.24;
+    this.distance = 11.5;
+    this.targetPos = new THREE.Vector3();
+    this.currentPos = new THREE.Vector3();
+    this.lookTarget = new THREE.Vector3();
+    this.initialized = false;
+    this.manualOverride = null;
+  }
+
+  rotateBy(dx, dy) {
+    this.yaw -= dx * 0.0042;
+    this.pitch = Math.max(-0.08, Math.min(0.82, this.pitch + dy * 0.0036));
+  }
+
+  zoomBy(deltaY) {
+    this.distance = Math.max(7.0, Math.min(22.0, this.distance + deltaY * 0.01));
+  }
+
+  setPose(camPos, lookAt, fov = 56) {
+    this.manualOverride = {
+      pos: camPos.clone(),
+      look: lookAt.clone(),
+      fov,
+    };
+    this.camera.fov = fov;
+    this.camera.updateProjectionMatrix();
+    this.camera.position.copy(camPos);
+    this.camera.lookAt(lookAt);
+    const dir = new THREE.Vector3().subVectors(lookAt, camPos);
+    this.yaw = Math.atan2(-dir.x, -dir.z);
+  }
+
+  clearOverride() {
+    this.manualOverride = null;
+  }
+
+  update(dt, focusPos, focusYaw, inVehicle, speed) {
+    if (this.manualOverride) {
+      this.camera.position.copy(this.manualOverride.pos);
+      this.camera.lookAt(this.manualOverride.look);
+      return;
+    }
+
+    // Gently trail behind the Sirocco Rover while driving
+    if (inVehicle && Math.abs(speed) > 2.5) {
+      const desiredYaw = focusYaw + Math.PI;
+      let diff = desiredYaw - this.yaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      this.yaw += diff * Math.min(1, dt * 2.2);
+    }
+
+    const baseDist = inVehicle ? Math.max(12.2, this.distance + 1.6) : this.distance;
+    const heightBias = inVehicle ? 3.4 : 2.9;
+
+    const horiz = Math.cos(this.pitch) * baseDist;
+    const ox = Math.sin(this.yaw) * horiz;
+    const oz = Math.cos(this.yaw) * horiz;
+    const oy = Math.sin(this.pitch) * baseDist + heightBias;
+
+    this.targetPos.set(focusPos.x + ox, focusPos.y + oy, focusPos.z + oz);
+
+    // Keep camera smoothly above terrain and ocean surface
+    const minGround = Math.max(2.2, getSurfaceHeight(this.targetPos.x, this.targetPos.z) + 2.2);
+    if (this.targetPos.y < minGround) this.targetPos.y = minGround;
+
+    if (!this.initialized) {
+      this.currentPos.copy(this.targetPos);
+      this.initialized = true;
+    } else {
+      this.currentPos.lerp(this.targetPos, Math.min(1, dt * 8.5));
+    }
+
+    // Dynamic speed FOV punch in vehicle mode
+    const desiredFov = inVehicle ? 56 + Math.min(11, Math.abs(speed) * 0.28) : 55;
+    if (Math.abs(this.camera.fov - desiredFov) > 0.05) {
+      this.camera.fov += (desiredFov - this.camera.fov) * Math.min(1, dt * 5);
+      this.camera.updateProjectionMatrix();
+    }
+
+    this.lookTarget.set(
+      focusPos.x - Math.sin(this.yaw) * (inVehicle ? 7.5 : 4.2),
+      focusPos.y + (inVehicle ? 2.4 : 2.2),
+      focusPos.z - Math.cos(this.yaw) * (inVehicle ? 7.5 : 4.2)
+    );
+
+    this.camera.position.copy(this.currentPos);
+    this.camera.lookAt(this.lookTarget);
+  }
+}
+
+class ProceduralAudioEngine {
+  constructor() {
+    this.ctx = null;
+    this.enabled = true;
+    this.engineOsc = null;
+    this.engineGain = null;
+  }
+
+  unlock() {
+    if (!this.enabled) return;
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      this.ctx = new AudioCtx();
+      this.setupAmbience();
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
+  setupAmbience() {
+    if (!this.ctx) return;
+    // Soft rover engine purr oscillator
+    this.engineOsc = this.ctx.createOscillator();
+    this.engineOsc.type = 'triangle';
+    this.engineOsc.frequency.value = 54;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 210;
+    this.engineGain = this.ctx.createGain();
+    this.engineGain.gain.value = 0.0;
+    this.engineOsc.connect(filter);
+    filter.connect(this.engineGain);
+    this.engineGain.connect(this.ctx.destination);
+    this.engineOsc.start();
+  }
+
+  toggle() {
+    this.enabled = !this.enabled;
+    if (this.engineGain && this.ctx) {
+      this.engineGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
+    }
+    return this.enabled;
+  }
+
+  updateEngine(inVehicle, speed) {
+    if (!this.ctx || !this.engineOsc || !this.engineGain || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    if (!inVehicle) {
+      this.engineGain.gain.setTargetAtTime(0, now, 0.12);
+      return;
+    }
+    const freq = 52 + Math.min(130, Math.abs(speed) * 3.4);
+    const vol = 0.025 + Math.min(0.055, Math.abs(speed) * 0.0018);
+    this.engineOsc.frequency.setTargetAtTime(freq, now, 0.08);
+    this.engineGain.gain.setTargetAtTime(vol, now, 0.1);
+  }
+
+  playFootstep() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(115 + Math.random() * 25, now);
+    osc.frequency.exponentialRampToValueAtTime(48, now + 0.07);
+    gain.gain.setValueAtTime(0.04, now);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.08);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.085);
+  }
+
+  playShardChime() {
+    if (!this.ctx || !this.enabled) return;
+    const notes = [587.33, 880, 1174.66];
+    this.playArpeggio(notes, 0.07, 0.28, 0.06);
+  }
+
+  playSundialChord(stage) {
+    if (!this.ctx || !this.enabled) return;
+    const base = 261.63 * Math.pow(1.06, stage);
+    const notes = [base, base * 1.25, base * 1.5, base * 2.0, base * 2.5];
+    this.playArpeggio(notes, 0.09, 0.65, 0.08);
+  }
+
+  playArpeggio(freqs, step, dur, volume) {
+    const now = this.ctx.currentTime;
+    freqs.forEach((f, idx) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now + idx * step);
+      gain.gain.setValueAtTime(0.001, now + idx * step);
+      gain.gain.linearRampToValueAtTime(volume, now + idx * step + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + idx * step + dur);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now + idx * step);
+      osc.stop(now + idx * step + dur + 0.05);
+    });
+  }
+}
 
 const PRESET_NODES = {
   overlook: { x: -46, z: 168 }, swBend: { x: -72, z: 148 }, lighthouse: { x: -88, z: 114 }, harbor: { x: -72, z: 94 },
@@ -59,11 +257,14 @@ export class SolmareGameApp {
     this.windowFocused = true;
 
     this.initRendererAndLights();
+    this.hour = new HourOfTheSun(9);
     this.atmosphere = createSkyAtmosphere(this.scene, this.renderer);
     this.terrain = createTerrainSystem(this.scene);
-    this.sea = createSeaSurface(this.scene);
+    this.sea = createSeaSurface(this.scene, getTerrainHeight);
+    this.sandbars = buildSandbarMarkers(this.scene, getTerrainHeight);
     this.vegetation = buildVegetation(this.scene);
     this.landmarks = buildArchipelagoLandmarks(this.scene);
+    this.dialFaces = buildDialFaces(this.scene, this.landmarks.shrines, getSurfaceHeight);
     this.explorer = new ExplorerCharacter(this.scene);
     this.rover = new SiroccoRover(this.scene);
     this.skiff = new SaltSkiff(this.scene);
@@ -77,6 +278,7 @@ export class SolmareGameApp {
     this.rover.placeAt(-49.2, 161.5, Math.PI * 0.94, 0);
 
     this.bindEvents();
+    this.applyHour();
     this.applyUrlShotPreset();
 
     this.lastTime = performance.now();
@@ -84,10 +286,33 @@ export class SolmareGameApp {
     window.__SOLMARE__ = this;
   }
 
+  // One hour drives the sun, the shadows, the sea level, the sundial shadow lines and the tide readout.
+  applyHour() {
+    const h = this.hour.hour;
+    this.atmosphere.applyHour(h);
+    const level = setTideForHour(h);
+    this.dialFaces.update(h);
+    const crossing = tideCrossings(level)[0];
+    this.dom.hourClock.textContent = formatHour(h);
+    this.dom.hourCaption.textContent = this.hour.describe();
+    this.dom.hourHand.style.transform = `rotate(${((h - 12) / 12) * 180}deg)`;
+    const shown = Math.abs(level) < 0.05 ? '0.0' : `${level > 0 ? '+' : ''}${level.toFixed(1)}`;
+    this.dom.tideLevel.textContent = `Sea ${shown} m`;
+    this.dom.tideWay.textContent = crossing.dry
+      ? `${TIDE_ISLETS.length} sandbars DRY · walk or drive out`
+      : crossing.sail ? `${TIDE_ISLETS.length} sandbars FLOODED · sail the reefs` : `Sandbars flooded · reefs too shallow`;
+    this.dom.tideWay.className = crossing.dry ? 'tide-dry' : crossing.sail ? 'tide-sail' : 'tide-wait';
+  }
+
   collectDom() {
     const id = (k) => document.getElementById(k);
     return {
       canvas: id('game-canvas'),
+      hourClock: id('hour-clock'),
+      hourCaption: id('hour-caption'),
+      hourHand: id('hour-hand'),
+      tideLevel: id('tide-level'),
+      tideWay: id('tide-way'),
       missionTitle: id('mission-title'),
       missionCount: id('mission-count'),
       missionTarget: id('mission-target'),
@@ -149,6 +374,7 @@ export class SolmareGameApp {
     this.input.sprint = false;
     this.input.jump = false;
     this.pointerDragging = false;
+    if (this.hour) this.hour.hold(0);
   }
 
   bindEvents() {
@@ -176,6 +402,8 @@ export class SolmareGameApp {
       if (code === 'KeyD' || code === 'ArrowRight') this.input.right = true;
       if (code === 'ShiftLeft' || code === 'ShiftRight') this.input.sprint = true;
       if (code === 'Space') this.input.jump = true;
+      if (code === 'KeyQ') this.hour.hold(-1);
+      if (code === 'KeyR') this.hour.hold(1);
       if (!e.repeat && (code === 'KeyE' || code === 'KeyF')) this.handleInteract();
       if (!e.repeat && (code === 'KeyM' || code === 'Tab')) {
         e.preventDefault();
@@ -192,6 +420,7 @@ export class SolmareGameApp {
       if (code === 'KeyD' || code === 'ArrowRight') this.input.right = false;
       if (code === 'ShiftLeft' || code === 'ShiftRight') this.input.sprint = false;
       if (code === 'Space') this.input.jump = false;
+      if ((code === 'KeyQ' && this.hour.turning < 0) || (code === 'KeyR' && this.hour.turning > 0)) this.hour.hold(0);
     });
 
     this.canvas.addEventListener('mousedown', (e) => {
@@ -345,7 +574,7 @@ export class SolmareGameApp {
     ];
     for (const c of candidates) {
       const cy = getSurfaceHeight(c.x, c.z);
-      if (cy >= SEA_LEVEL + 0.35 && Math.abs(cy - ry) <= 2.2) {
+      if (cy >= waterLevel() + 0.35 && Math.abs(cy - ry) <= 2.2) {
         return c;
       }
     }
@@ -361,10 +590,10 @@ export class SolmareGameApp {
     const nearShrine = this.findNearbyShrine(pos, 11.5);
     if (nearShrine) {
       if (!this.inVehicle) this.explorer.triggerInteractPose();
-      const aligned = this.mission.alignSundial(nearShrine.id, this.landmarks, this.audio);
+      const aligned = this.mission.alignSundial(nearShrine.id, this.landmarks, this.audio, this.hour.hour);
       if (aligned && this.mission.completedAll) {
         this.dom.victorySummary.textContent =
-          `You aligned all 5 Sundial Beacons across Solmare Archipelago, collected ${this.mission.collectedShards}/${this.mission.totalShards} Sun Shards, ` +
+          `You woke all 5 sundials, each at its own hour, collected ${this.mission.collectedShards}/${this.mission.totalShards} Sun Shards, ` +
           `walked ${Math.round(this.explorer.distanceWalked)}m on foot, drove ${Math.round(this.rover.distanceDriven)}m in the Sirocco Rover and sailed ${Math.round(this.skiff.distanceSailed)}m in the Salt Skiff.`;
         setTimeout(() => this.dom.victoryOverlay.classList.remove('hidden'), 1800);
       }
@@ -403,7 +632,10 @@ export class SolmareGameApp {
     const pos = this.getFocusPosition();
     const shrine = this.findNearbyShrine(pos, 11.5);
     if (shrine) {
-      this.dom.interactText.textContent = `Align ${shrine.def.name} Sundial`;
+      const want = formatHour(DIAL_HOURS[shrine.id]);
+      this.dom.interactText.textContent = dialHourMatches(shrine.id, this.hour.hour)
+        ? `Wake ${shrine.def.name} Sundial · ${want}`
+        : `Turn the sun to ${want} · hold Q / R`;
       this.dom.interactPrompt.classList.remove('hidden');
       return;
     }
@@ -473,7 +705,7 @@ export class SolmareGameApp {
     if (!def || !this.mission.alignedIds.has(id)) return false;
     const spots = [[6, 6], [-6, 6], [6, -6], [-6, -6], [0, 9], [9, 0], [0, -9], [-9, 0]];
     const free = spots.map(([dx, dz]) => ({ x: def.shrineX + dx, z: def.shrineZ + dz }))
-      .filter((p) => getSurfaceHeight(p.x, p.z) > SEA_LEVEL + 0.8);
+      .filter((p) => getSurfaceHeight(p.x, p.z) > waterLevel() + 0.8);
     const foot = free[0] || { x: def.shrineX, z: def.shrineZ + 3 };
     const car = free[1] || foot;
     if (this.inBoat) this.toggleSkiff();
@@ -506,14 +738,48 @@ export class SolmareGameApp {
   applyUrlShotPreset() {
     const params = new URLSearchParams(window.location.search);
     const shot = params.get('shot');
-    if (!['vista', 'drive', 'shrine', 'map'].includes(shot)) return;
+    if (!['dawn', 'noon', 'vista', 'drive', 'shrine', 'map'].includes(shot)) return;
     this.fixedShotMode = shot;
     this.started = true;
     this.dom.titleOverlay.classList.add('hidden');
     const V = THREE.Vector3;
     const south = ['overlook', 'swBend', 'lighthouse', 'harbor', 'approach', 'bridgeS'];
 
-    if (shot === 'vista') {
+    if (shot === 'dawn' || shot === 'noon') {
+      // The same shore at two hours: at 06:40 Faro Bar is dry and the explorer walks it; at 12:10 the sea covers
+      // it and the Salt Skiff sails the reef to Faro Rock.
+      const dawn = shot === 'dawn';
+      this.stageExpedition({
+        aligned: [], shards: 3, target: 'lighthouse', walked: 520, driven: 410,
+        charted: [south, ['overlook', 'gull'], ['swBend', 'faro']], vistas: ['v-gull', 'v-faro'],
+      });
+      this.hour.setHour(dawn ? 6.67 : 12.17);
+      this.applyHour();
+      this.sea.update(0, this.atmosphere.sunDir, this.atmosphere.haze);
+      const bar = TIDE_ISLETS[0];
+      const at = (f) => ({ x: bar.shore.x + (bar.islet.x - bar.shore.x) * f, z: bar.shore.z + (bar.islet.z - bar.shore.z) * f });
+      const towardIslet = Math.atan2(bar.islet.x - bar.shore.x, bar.islet.z - bar.shore.z);
+      this.rover.placeAt(bar.shore.x + 5, bar.shore.z - 4, towardIslet, 0);
+      if (dawn) {
+        const p = at(0.7);
+        this.explorer.placeAt(p.x, p.z, towardIslet + 0.5);
+      } else {
+        const p = at(0.8);
+        this.explorer.placeAt(bar.shore.x + 1, bar.shore.z + 1, towardIslet);
+        this.inBoat = true;
+        this.skiff.placeAt(p.x + 6, p.z + 8, towardIslet + 0.6, 9);
+        this.skiff.setOccupied(true);
+        this.explorer.setVisible(false);
+      }
+      const fy = getSurfaceHeight(bar.shore.x, bar.shore.z);
+      this.cameraRig.setPose(new V(-204, fy + 15, 124), new V(-129, fy - 3, 76), 60);
+      this.mission.showBanner(
+        dawn ? 'LOW SUN · THE SEA DRAWS BACK' : 'HIGH SUN · THE SEA COVERS THE BAR',
+        dawn ? 'Faro Bar is dry: walk out to Faro Rock' : 'Faro Bar is gone: sail the reef',
+        dawn ? 'Turn the sun past 07:30 [R] and the tide takes the bar back.' : 'The bar lies 1.2 m under the noon sea. Only the Salt Skiff crosses now.',
+        9999
+      );
+    } else if (shot === 'vista') {
       this.stageExpedition({
         aligned: ['lighthouse'], shards: 2, target: 'bridge', walked: 412, driven: 260,
         charted: [south, ['overlook', 'gull'], ['swBend', 'faro']], vistas: ['v-gull', 'v-faro'],
@@ -545,6 +811,8 @@ export class SolmareGameApp {
         aligned: ['lighthouse', 'bridge', 'amphitheater'], shards: 4, target: 'windmills', walked: 760, driven: 1380,
         charted: EXPEDITION_ROUTE, vistas: ['v-gull', 'v-faro', 'v-coral', 'v-cove'],
       });
+      this.hour.setHour(15.0);
+      this.applyHour();
       this.explorer.placeAt(-124.5, -59.5, Math.atan2(-130 + 124.5, -64 + 59.5));
       this.explorer.triggerInteractPose();
       this.explorer.interactTimer = 0.48;
@@ -558,6 +826,8 @@ export class SolmareGameApp {
         aligned: ['lighthouse', 'bridge', 'amphitheater', 'windmills'], shards: 5, target: 'observatory', walked: 905, driven: 1640,
         charted: [...EXPEDITION_ROUTE, ['olivePass', 'terrace']], vistas: ['v-gull', 'v-faro', 'v-coral', 'v-cove', 'v-terrace'],
       });
+      this.hour.setHour(16.8);
+      this.applyHour();
       this.explorer.placeAt(-74, -84, -1.2);
       this.rover.placeAt(-66, -82, -1.55, 0);
       const wy = getSurfaceHeight(-74, -84);
@@ -571,8 +841,10 @@ export class SolmareGameApp {
     this.lastTime = now;
     this.elapsed += dt;
 
+    if (this.started && !this.mapOpen && !this.fixedShotMode && this.hour.update(dt)) this.applyHour();
     this.terrain.update(dt, this.elapsed);
-    this.sea.update(this.elapsed);
+    this.sea.update(this.elapsed, this.atmosphere.sunDir, this.atmosphere.haze);
+    this.sandbars.update(this.elapsed);
     this.landmarks.update(dt, this.elapsed);
 
     if (this.started && !this.mapOpen && !this.fixedShotMode) {

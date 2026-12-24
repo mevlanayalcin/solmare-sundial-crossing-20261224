@@ -8,7 +8,7 @@ import {
   getTerrainHeight,
   getRoadDistance,
   isOnArchBridge,
-} from './worldTerrain.js';
+} from './archipelago-heightfield.js';
 
 // Instanced Mediterranean flora: umbrella pines, cypress avenues, silver olives, maquis shrubs, limestone
 // outcrops and wildflower meadows, scattered by height, slope and clearance from roads and landmarks.

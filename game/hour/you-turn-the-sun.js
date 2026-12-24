@@ -1,9 +1,72 @@
 import * as THREE from '../vendor/three.module.min.js';
 
-// Sky dome, sun, drifting cloud layer, hazy horizon isles and the sunlight rig of Solmare.
-// One shared sun direction and haze colour keep the sky, sea, fog and shadows in agreement.
+// The hour is yours: Solmare has no clock but the one you turn. [Q] winds the sun back toward dawn, [R] on
+// toward dusk, and everything that reads the sun follows it: the sky dome, the sunlight and its shadows, the
+// gnomon shadows on the 5 sundials and the height of the sea (tide/the-sea-rises-with-the-sun.js).
+// Also here: the sky dome, drifting clouds, hazy horizon isles and the light rig, all driven by one sun.
 
-export const SUN_DIRECTION = new THREE.Vector3(0.62, 0.5, 0.36).normalize();
+export class HourOfTheSun {
+  constructor(startHour = 9) {
+    this.hour = startHour;
+    this.turning = 0;
+    this.listeners = [];
+  }
+
+  // Held keys turn the sun; a fixed hour (a screenshot preset, a test) sets it outright.
+  hold(direction) {
+    this.turning = direction;
+  }
+
+  setHour(hour) {
+    this.hour = Math.max(HOUR_DAWN, Math.min(HOUR_DUSK, hour));
+  }
+
+  update(dt) {
+    if (this.turning === 0) return false;
+    const before = this.hour;
+    this.setHour(this.hour + this.turning * HOUR_TURN_RATE * dt);
+    return this.hour !== before;
+  }
+
+  get sunHeight() {
+    return sunHeightAt(this.hour);
+  }
+
+  describe() {
+    const e = this.sunHeight;
+    if (e < 0.26) return this.hour < 12 ? 'Dawn sun · low tide' : 'Dusk sun · low tide';
+    if (e > 0.8) return 'High sun · high tide';
+    return this.hour < 12 ? 'Morning sun · tide rising' : 'Afternoon sun · tide falling';
+  }
+}
+
+export const HOUR_DAWN = 6;
+export const HOUR_DUSK = 18;
+export const HOURS_OF_SUN = HOUR_DUSK - HOUR_DAWN;
+export const HOUR_TURN_RATE = 1.6; // hours of sun per second while [Q] or [R] is held
+
+// 0 at dawn and dusk, 1 at noon: how high the sun stands. The tide reads this same number.
+export function sunHeightAt(hour) {
+  const t = Math.max(0, Math.min(1, (hour - HOUR_DAWN) / HOURS_OF_SUN));
+  return Math.sin(t * Math.PI);
+}
+
+// The sun rises in the east (+x), crosses the south (+z) at noon and sets in the west (-x).
+export function sunDirectionAt(hour, target = new THREE.Vector3()) {
+  const t = Math.max(0, Math.min(1, (hour - HOUR_DAWN) / HOURS_OF_SUN));
+  const azimuth = t * Math.PI;
+  const elevation = THREE.MathUtils.degToRad(9 + 61 * sunHeightAt(hour));
+  const flat = Math.cos(elevation);
+  return target.set(Math.cos(azimuth) * flat, Math.sin(elevation), Math.sin(azimuth) * flat * 0.82 + 0.18 * flat).normalize();
+}
+
+export function formatHour(hour) {
+  const h = Math.floor(hour + 1e-6);
+  const m = Math.floor((hour - h) * 60 + 1e-6);
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+export const SUN_DIRECTION = sunDirectionAt(9);
 export const HAZE_COLOR = new THREE.Color('#d9ecf1');
 export const FOG_DENSITY = 0.00135;
 
@@ -169,9 +232,38 @@ export function createSkyAtmosphere(scene, renderer) {
 
   scene.add(group);
 
+  const noonSun = new THREE.Color('#fff0d2');
+  const lowSun = new THREE.Color('#ffb36b');
+  const noonWarm = new THREE.Color('#ffe2b0');
+  const lowWarm = new THREE.Color('#ff9a5c');
+  const noonHaze = HAZE_COLOR.clone();
+  const lowHaze = new THREE.Color('#f3d2b4');
+  const noonZenith = new THREE.Color('#0b5ec4');
+  const lowZenith = new THREE.Color('#2d5fa8');
+  const sunDir = SUN_DIRECTION.clone();
+  const haze = HAZE_COLOR.clone();
+
   return {
     group,
     sun,
+    sunDir,
+    haze,
+    // Moves the sun to the hour: light direction and colour, shadows, sky dome and haze all follow.
+    applyHour(hour) {
+      sunDirectionAt(hour, sunDir);
+      const low = 1 - Math.min(1, sunHeightAt(hour) / 0.55);
+      sun.position.copy(sunDir).multiplyScalar(300);
+      sun.color.copy(noonSun).lerp(lowSun, low);
+      sun.intensity = 2.6 - 0.7 * low;
+      hemi.intensity = 0.95 - 0.25 * low;
+      sky.uniforms.uSunDir.value.copy(sunDir);
+      sky.uniforms.uWarm.value.copy(noonWarm).lerp(lowWarm, low);
+      sky.uniforms.uZenith.value.copy(noonZenith).lerp(lowZenith, low * 0.7);
+      haze.copy(noonHaze).lerp(lowHaze, low * 0.8);
+      sky.uniforms.uHorizon.value.copy(haze);
+      scene.fog.color.copy(haze);
+      scene.background.copy(haze);
+    },
     update(elapsed, camera) {
       sky.uniforms.uTime.value = elapsed;
       sky.dome.position.copy(camera.position);

@@ -1,4 +1,4 @@
-// Solmare — The Sundial Crossing (make.fun best-open-world-game-20261224-0000 entry).
+// Solmare — you turn the sun, the sea follows (make.fun best-open-world-game-20261224-0000 entry).
 // Packages the offline 3D Three.js r170 (vendored) Mediterranean archipelago open-world game,
 // its four 1280x800 headless-Chrome gameplay screenshots, and the canonical dossier.json into /output.
 // Uses vendor/makefun-game.ts copied unchanged from the official competition kit.

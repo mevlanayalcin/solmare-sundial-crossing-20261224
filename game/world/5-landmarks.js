@@ -8,7 +8,7 @@ import {
   getTerrainHeight,
   getSurfaceHeight,
   VILLA_LAYOUT,
-} from './worldTerrain.js';
+} from './archipelago-heightfield.js';
 
 function createStoneBlockTexture() {
   const c = document.createElement('canvas');

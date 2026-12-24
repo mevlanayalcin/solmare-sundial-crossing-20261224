@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
+import { shapeTidalGround, TIDE_SHARD_SPOTS } from '../tide/4-sandbars-dry-at-dawn-and-dusk.js';
 
 export const WORLD_HALF = 310;
 export const SEA_LEVEL = 0.0;
@@ -120,6 +121,7 @@ export const SHARD_SPOTS = [
   { id: 's6', x: -112, z: -42, label: 'Zephyr Ledge' },
   { id: 's7', x: 46, z: -112, label: 'Sunstone Bend' },
   { id: 's8', x: -12, z: -144, label: 'Summit Stair' },
+  ...TIDE_SHARD_SPOTS,
 ];
 
 const bridgeDx = ARCH_BRIDGE.end.x - ARCH_BRIDGE.start.x;
@@ -292,6 +294,8 @@ export function getTerrainHeight(x, z) {
     const stairY = 33.5 + t * 8.0;
     h = h * (1 - k) + stairY * k;
   }
+
+  h = shapeTidalGround(x, z, h);
 
   const edgeR = Math.hypot(x, z);
   if (edgeR > 235) {
