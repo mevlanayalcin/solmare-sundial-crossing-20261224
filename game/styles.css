@@ -450,7 +450,7 @@ button {
 .map-frame {
   display: flex;
   gap: 16px;
-  width: 1030px;
+  width: 920px;
   max-width: calc(100vw - 40px);
   background: rgba(13, 28, 44, 0.92);
   border: 2px solid var(--gold);
@@ -480,8 +480,9 @@ button {
 
 #world-map-canvas {
   display: block;
-  width: 100%;
-  height: auto;
+  width: 560px;
+  height: 560px;
+  max-width: 100%;
   border-radius: 12px;
   border: 2px solid rgba(246, 191, 79, 0.55);
   background: #14748f;

@@ -12,6 +12,118 @@ import {
 const MAP_SPAN = 460;
 const MAP_MIN = -230;
 
+// Connected archipelago navigation graph spanning coastal highway, Arch Bridge, Coral Causeway, Windmill Ridge, and Observatory
+const NAV_NODES = [
+  { id: 'overlook', x: -46, z: 168 },
+  { id: 'sw_bend', x: -72, z: 148 },
+  { id: 'lighthouse_shrine', x: -88, z: 114 },
+  { id: 'harbor_quay', x: -72, z: 94 },
+  { id: 'south_approach', x: -54, z: 70 },
+  { id: 'bridge_south', x: -44, z: 48 },
+  { id: 'bridge_mid', x: -17, z: 2 },
+  { id: 'bridge_north', x: 10, z: -44 },
+  { id: 'bridge_shrine', x: 24, z: -58 },
+  { id: 'north_jct', x: 24, z: -64 },
+  { id: 'olive_east', x: -18, z: -86 },
+  { id: 'olive_pass', x: -74, z: -84 },
+  { id: 'windmills_shrine', x: -130, z: -64 },
+  { id: 'obs_bend1', x: 38, z: -96 },
+  { id: 'obs_bend2', x: 22, z: -126 },
+  { id: 'obs_turnout', x: 16, z: -136 },
+  { id: 'observatory_shrine', x: 16, z: -156 },
+  { id: 'coral_south', x: 4, z: 142 },
+  { id: 'coral_spit', x: 52, z: 110 },
+  { id: 'coral_mid', x: 96, z: 74 },
+  { id: 'east_ridge', x: 118, z: 44 },
+  { id: 'amphitheater_shrine', x: 136, z: 22 },
+  { id: 'east_cove', x: 114, z: 8 },
+  { id: 'ne_cliff', x: 96, z: -34 },
+  { id: 'ne_coast', x: 58, z: -58 },
+];
+
+const NAV_EDGES = [
+  ['overlook', 'sw_bend'],
+  ['sw_bend', 'lighthouse_shrine'],
+  ['lighthouse_shrine', 'harbor_quay'],
+  ['harbor_quay', 'south_approach'],
+  ['south_approach', 'bridge_south'],
+  ['bridge_south', 'bridge_mid'],
+  ['bridge_mid', 'bridge_north'],
+  ['bridge_north', 'bridge_shrine'],
+  ['bridge_shrine', 'north_jct'],
+  ['north_jct', 'olive_east'],
+  ['olive_east', 'olive_pass'],
+  ['olive_pass', 'windmills_shrine'],
+  ['north_jct', 'obs_bend1'],
+  ['obs_bend1', 'obs_bend2'],
+  ['obs_bend2', 'obs_turnout'],
+  ['obs_turnout', 'observatory_shrine'],
+  ['overlook', 'coral_south'],
+  ['coral_south', 'coral_spit'],
+  ['coral_spit', 'coral_mid'],
+  ['coral_mid', 'east_ridge'],
+  ['east_ridge', 'amphitheater_shrine'],
+  ['amphitheater_shrine', 'east_cove'],
+  ['east_ridge', 'east_cove'],
+  ['east_cove', 'ne_cliff'],
+  ['ne_cliff', 'ne_coast'],
+  ['ne_coast', 'bridge_shrine'],
+  ['ne_coast', 'north_jct'],
+];
+
+const LANDMARK_NODE_ID = {
+  lighthouse: 'lighthouse_shrine',
+  bridge: 'bridge_shrine',
+  amphitheater: 'amphitheater_shrine',
+  windmills: 'windmills_shrine',
+  observatory: 'observatory_shrine',
+};
+
+const NODE_MAP = new Map(NAV_NODES.map((n) => [n.id, n]));
+const ADJ = new Map(NAV_NODES.map((n) => [n.id, []]));
+for (const [aId, bId] of NAV_EDGES) {
+  const a = NODE_MAP.get(aId);
+  const b = NODE_MAP.get(bId);
+  const w = Math.hypot(b.x - a.x, b.z - a.z);
+  ADJ.get(aId).push({ to: bId, w });
+  ADJ.get(bId).push({ to: aId, w });
+}
+
+function runDijkstra(startAdj, goalId) {
+  const dist = new Map();
+  const prev = new Map();
+  const visited = new Set();
+  dist.set('__start__', 0);
+  const queue = [{ id: '__start__', d: 0 }];
+
+  while (queue.length > 0) {
+    queue.sort((a, b) => a.d - b.d);
+    const cur = queue.shift();
+    if (visited.has(cur.id)) continue;
+    visited.add(cur.id);
+    if (cur.id === goalId) break;
+    const edges = cur.id === '__start__' ? startAdj : (ADJ.get(cur.id) || []);
+    for (const e of edges) {
+      if (visited.has(e.to)) continue;
+      const nd = cur.d + e.w;
+      if (nd < (dist.get(e.to) ?? Infinity)) {
+        dist.set(e.to, nd);
+        prev.set(e.to, cur.id);
+        queue.push({ id: e.to, d: nd });
+      }
+    }
+  }
+
+  const ids = [];
+  let walk = goalId;
+  while (walk && walk !== '__start__') {
+    ids.push(walk);
+    walk = prev.get(walk);
+  }
+  ids.reverse();
+  return ids;
+}
+
 export class CartographyMapSystem {
   constructor(scene, minimapCanvas, worldMapCanvas) {
     this.minimapCanvas = minimapCanvas;
@@ -19,7 +131,8 @@ export class CartographyMapSystem {
     this.worldCanvas = worldMapCanvas;
     this.worldCtx = worldMapCanvas.getContext('2d');
 
-    this.topoBase = this.bakeTopographicCanvas(520, 420);
+    // True 1:1 square topographic bake matching 460m x 460m world bounds
+    this.topoBase = this.bakeTopographicCanvas(540, 540);
     this.routeGroup = new THREE.Group();
     this.routeGroup.name = 'ActiveRouteTrail';
     this.chevrons = [];
@@ -82,7 +195,6 @@ export class CartographyMapSystem {
           b = Math.round(136 + t * 48);
         }
 
-        // Crisp topographic elevation contour lines every 6m
         if (elev > 0.2) {
           const band = elev % 6;
           if (band < 0.35) {
@@ -91,7 +203,6 @@ export class CartographyMapSystem {
             b = Math.round(b * 0.82);
           }
         } else if (elev > -1.2 && elev <= 0.2) {
-          // Bright coastline foam line
           r = 225; g = 250; b = 248;
         }
 
@@ -104,7 +215,6 @@ export class CartographyMapSystem {
     }
     ctx.putImageData(img, 0, 0);
 
-    // Subtle cartographic lat/lon grid lines
     ctx.strokeStyle = 'rgba(255, 250, 236, 0.12)';
     ctx.lineWidth = 1;
     for (let i = 1; i < 6; i++) {
@@ -118,12 +228,9 @@ export class CartographyMapSystem {
       ctx.stroke();
     }
 
-    // Draw Eastern Causeway & Ridge Trails
     this.strokePolyline(ctx, CAUSEWAY_TRAIL_NODES, w, h, '#d9a46c', 3.4, [6, 4]);
-    // Draw Coastal Highway & Observatory Branch
     this.strokePolyline(ctx, HIGHWAY_NODES, w, h, '#f4e3be', 5.0);
     this.strokePolyline(ctx, OBSERVATORY_ROAD_NODES, w, h, '#f4e3be', 4.4);
-    // Highlight Solmare Arch Bridge viaduct deck in terracotta + cream
     this.strokePolyline(ctx, [ARCH_BRIDGE.start, ARCH_BRIDGE.end], w, h, '#c85a38', 7.5);
     this.strokePolyline(ctx, [ARCH_BRIDGE.start, ARCH_BRIDGE.end], w, h, '#fbf2dd', 3.5);
 
@@ -178,58 +285,82 @@ export class CartographyMapSystem {
     }
   }
 
-  computeRoute(fromPos, targetLandmark) {
-    if (!targetLandmark) {
+  computeRoute(fromPos, targetLandmark, completedAll = false) {
+    if (!targetLandmark || completedAll) {
       this.routePoints = [];
       return this.routePoints;
     }
     const start = { x: fromPos.x, z: fromPos.z };
     const goal = { x: targetLandmark.shrineX, z: targetLandmark.shrineZ };
-
-    // Build navigable waypoint chain across Arch Bridge or Eastern Causeway
-    const pts = [start];
-    const startSouth = start.z > 42 && start.x < 65;
-    const goalNorth = goal.z < -20;
-    const goalEast = goal.x > 85 && goal.z > -15;
-
-    if (startSouth && goalNorth) {
-      pts.push({ x: -54, z: 72 }, { x: -44, z: 48 }, { x: -17, z: 2 }, { x: 10, z: -44 }, { x: 24, z: -64 });
-      if (targetLandmark.id === 'windmills') pts.push({ x: -46, z: -84 }, { x: -96, z: -80 });
-      if (targetLandmark.id === 'observatory') pts.push({ x: 34, z: -102 }, { x: 16, z: -134 });
-    } else if (startSouth && goalEast) {
-      pts.push({ x: 4, z: 142 }, { x: 52, z: 110 }, { x: 96, z: 74 }, { x: 118, z: 44 });
-    } else if (!startSouth && goalEast) {
-      pts.push({ x: 58, z: -58 }, { x: 96, z: -34 }, { x: 114, z: 8 });
-    } else if (!startSouth && goal.z > 65) {
-      pts.push({ x: 24, z: -64 }, { x: 10, z: -44 }, { x: -17, z: 2 }, { x: -44, z: 48 }, { x: -64, z: 92 });
-    } else if (targetLandmark.id === 'observatory' && start.z > -130) {
-      pts.push({ x: 24, z: -64 }, { x: 34, z: -102 }, { x: 16, z: -134 });
-    } else if (targetLandmark.id === 'windmills' && start.x > -70) {
-      pts.push({ x: -24, z: -84 }, { x: -82, z: -82 });
+    const directDist = Math.hypot(goal.x - start.x, goal.z - start.z);
+    if (directDist <= 28) {
+      this.routePoints = [start, goal];
+      return this.routePoints;
     }
 
-    pts.push(goal);
-
-    // Trim waypoints already behind the player
-    const cleaned = [start];
-    for (let i = 1; i < pts.length; i++) {
-      const prev = cleaned[cleaned.length - 1];
-      if (Math.hypot(pts[i].x - prev.x, pts[i].z - prev.z) > 10) {
-        cleaned.push(pts[i]);
+    // Project player onto the nearest navigable road/bridge/causeway edge
+    let bestEdge = null;
+    let bestDist = Infinity;
+    let bestProj = null;
+    for (const [aId, bId] of NAV_EDGES) {
+      const a = NODE_MAP.get(aId);
+      const b = NODE_MAP.get(bId);
+      const abx = b.x - a.x;
+      const abz = b.z - a.z;
+      const lenSq = abx * abx + abz * abz;
+      const t = lenSq > 1e-6 ? Math.max(0, Math.min(1, ((start.x - a.x) * abx + (start.z - a.z) * abz) / lenSq)) : 0;
+      const px = a.x + abx * t;
+      const pz = a.z + abz * t;
+      const d = Math.hypot(start.x - px, start.z - pz);
+      if (d < bestDist) {
+        bestDist = d;
+        bestEdge = [aId, bId];
+        bestProj = { x: px, z: pz };
       }
     }
-    this.routePoints = cleaned;
-    return cleaned;
+
+    const goalNodeId = LANDMARK_NODE_ID[targetLandmark.id];
+    const [aId, bId] = bestEdge;
+    const a = NODE_MAP.get(aId);
+    const b = NODE_MAP.get(bId);
+
+    // Connect projected point to both endpoints of its road segment so Dijkstra always picks the forward endpoint
+    const startAdj = [
+      { to: aId, w: bestDist + Math.hypot(a.x - bestProj.x, a.z - bestProj.z) },
+      { to: bId, w: bestDist + Math.hypot(b.x - bestProj.x, b.z - bestProj.z) },
+    ];
+
+    const nodeIds = runDijkstra(startAdj, goalNodeId);
+    const pts = [start];
+    if (bestDist > 8 && nodeIds.length > 0) {
+      const firstNode = NODE_MAP.get(nodeIds[0]);
+      if (Math.hypot(bestProj.x - firstNode.x, bestProj.z - firstNode.z) > 6) {
+        pts.push(bestProj);
+      }
+    }
+    for (const id of nodeIds) {
+      const n = NODE_MAP.get(id);
+      const prev = pts[pts.length - 1];
+      if (Math.hypot(n.x - prev.x, n.z - prev.z) > 5) {
+        pts.push({ x: n.x, z: n.z });
+      }
+    }
+    const last = pts[pts.length - 1];
+    if (Math.hypot(goal.x - last.x, goal.z - last.z) > 3) {
+      pts.push(goal);
+    }
+
+    this.routePoints = pts;
+    return pts;
   }
 
-  update3DRouteChevrons(fromPos, targetLandmark, elapsed) {
-    const pts = this.computeRoute(fromPos, targetLandmark);
+  update3DRouteChevrons(fromPos, targetLandmark, elapsed, completedAll = false) {
+    const pts = this.computeRoute(fromPos, targetLandmark, completedAll);
     if (pts.length < 2) {
       for (const c of this.chevrons) c.visible = false;
       return;
     }
 
-    // Sample evenly spaced chevrons along the first 150m of the active route
     const samples = [];
     let accDist = 0;
     let nextTarget = 12;
@@ -270,12 +401,10 @@ export class CartographyMapSystem {
     ctx.clearRect(0, 0, w, h);
     ctx.drawImage(this.topoBase, 0, 0, w, h);
 
-    // Active dashed golden route line
     if (this.routePoints.length >= 2) {
       this.strokePolyline(ctx, this.routePoints, w, h, '#facc15', 2.8, [5, 4]);
     }
 
-    // Sun Shards
     for (const sh of state.shards) {
       if (sh.collected) continue;
       const p = this.worldToCanvas(sh.x, sh.z, w, h);
@@ -285,11 +414,10 @@ export class CartographyMapSystem {
       ctx.fill();
     }
 
-    // 5 Landmark Shrine Markers
     for (const lm of LANDMARK_DEFS) {
       const p = this.worldToCanvas(lm.shrineX, lm.shrineZ, w, h);
       const done = state.alignedIds.has(lm.id);
-      const active = state.activeLandmark && state.activeLandmark.id === lm.id;
+      const active = state.activeLandmark && state.activeLandmark.id === lm.id && !state.completedAll;
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.fillStyle = done ? '#2dd4bf' : (active ? '#facc15' : '#fb923c');
@@ -312,7 +440,6 @@ export class CartographyMapSystem {
       ctx.restore();
     }
 
-    // Parked Rover Marker
     const rv = this.worldToCanvas(state.roverPos.x, state.roverPos.z, w, h);
     ctx.fillStyle = '#f97316';
     ctx.strokeStyle = '#ffffff';
@@ -320,7 +447,6 @@ export class CartographyMapSystem {
     ctx.fillRect(rv.x - 4.2, rv.y - 4.2, 8.4, 8.4);
     ctx.strokeRect(rv.x - 4.2, rv.y - 4.2, 8.4, 8.4);
 
-    // Explorer Directional Arrow
     const pl = this.worldToCanvas(state.focusPos.x, state.focusPos.z, w, h);
     ctx.save();
     ctx.translate(pl.x, pl.y);
@@ -346,9 +472,8 @@ export class CartographyMapSystem {
     ctx.clearRect(0, 0, w, h);
     ctx.drawImage(this.topoBase, 0, 0, w, h);
 
-    // Subtle sea region labels
     ctx.save();
-    ctx.font = 'italic 700 13px "Segoe UI", sans-serif';
+    ctx.font = 'italic 700 12.5px "Segoe UI", sans-serif';
     ctx.fillStyle = 'rgba(224, 247, 250, 0.56)';
     ctx.textAlign = 'center';
     const straitPos = this.worldToCanvas(-112, 18, w, h);
@@ -357,13 +482,11 @@ export class CartographyMapSystem {
     ctx.fillText('CORAL CAUSEWAY', coralPos.x, coralPos.y);
     ctx.restore();
 
-    // Active route polyline with warm glow
     if (this.routePoints.length >= 2) {
       this.strokePolyline(ctx, this.routePoints, w, h, 'rgba(250, 204, 21, 0.35)', 9.5);
       this.strokePolyline(ctx, this.routePoints, w, h, '#facc15', 4.0, [10, 7]);
     }
 
-    // Collectible Sun Shards
     for (const sh of state.shards) {
       if (sh.collected) continue;
       const p = this.worldToCanvas(sh.x, sh.z, w, h);
@@ -376,11 +499,10 @@ export class CartographyMapSystem {
       ctx.stroke();
     }
 
-    // Named Landmark Badges
     for (const lm of LANDMARK_DEFS) {
       const p = this.worldToCanvas(lm.shrineX, lm.shrineZ, w, h);
       const done = state.alignedIds.has(lm.id);
-      const active = state.activeLandmark && state.activeLandmark.id === lm.id;
+      const active = state.activeLandmark && state.activeLandmark.id === lm.id && !state.completedAll;
 
       ctx.save();
       ctx.translate(p.x, p.y);
@@ -403,11 +525,10 @@ export class CartographyMapSystem {
       ctx.fill();
       ctx.stroke();
 
-      // Label pill beside marker
-      ctx.font = '800 11.5px "Segoe UI", sans-serif';
+      ctx.font = '800 11px "Segoe UI", sans-serif';
       const label = (done ? '✓ ' : '') + lm.name;
       const tw = ctx.measureText(label).width;
-      const lx = p.x > w * 0.68 ? -tw - 18 : 13;
+      const lx = p.x > w * 0.65 ? -tw - 18 : 13;
       const ly = -9;
       ctx.fillStyle = 'rgba(12, 26, 42, 0.88)';
       ctx.strokeStyle = done ? '#2dd4bf' : (active ? '#facc15' : 'rgba(255,255,255,0.35)');
@@ -422,7 +543,6 @@ export class CartographyMapSystem {
       ctx.restore();
     }
 
-    // Sirocco Rover icon
     const rv = this.worldToCanvas(state.roverPos.x, state.roverPos.z, w, h);
     ctx.save();
     ctx.fillStyle = '#f97316';
@@ -432,7 +552,6 @@ export class CartographyMapSystem {
     ctx.strokeRect(rv.x - 6, rv.y - 6, 12, 12);
     ctx.restore();
 
-    // Explorer directional arrow
     const pl = this.worldToCanvas(state.focusPos.x, state.focusPos.z, w, h);
     ctx.save();
     ctx.translate(pl.x, pl.y);
@@ -450,7 +569,6 @@ export class CartographyMapSystem {
     ctx.stroke();
     ctx.restore();
 
-    // Cartographic Compass Rose in bottom-left corner of atlas
     ctx.save();
     ctx.translate(46, h - 46);
     ctx.strokeStyle = 'rgba(246, 191, 79, 0.8)';

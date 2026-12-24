@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import {
   LANDMARK_DEFS,
+  SEA_LEVEL,
   createTerrainSystem,
   getSurfaceHeight,
 } from './worldTerrain.js';
@@ -136,12 +137,24 @@ export class SolmareGameApp {
     this.scene.add(fill);
   }
 
+  clearHeldInputs() {
+    this.input.forward = false;
+    this.input.back = false;
+    this.input.left = false;
+    this.input.right = false;
+    this.input.sprint = false;
+    this.input.jump = false;
+    this.pointerDragging = false;
+  }
+
   bindEvents() {
     window.addEventListener('resize', () => {
       this.camera.aspect = window.innerWidth / window.innerHeight;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(window.innerWidth, window.innerHeight);
     });
+
+    window.addEventListener('blur', () => this.clearHeldInputs());
 
     window.addEventListener('keydown', (e) => {
       const code = e.code;
@@ -158,12 +171,12 @@ export class SolmareGameApp {
       if (code === 'KeyD' || code === 'ArrowRight') this.input.right = true;
       if (code === 'ShiftLeft' || code === 'ShiftRight') this.input.sprint = true;
       if (code === 'Space') this.input.jump = true;
-      if (code === 'KeyE' || code === 'KeyF') this.handleInteract();
-      if (code === 'KeyM' || code === 'Tab') {
+      if (!e.repeat && (code === 'KeyE' || code === 'KeyF')) this.handleInteract();
+      if (!e.repeat && (code === 'KeyM' || code === 'Tab')) {
         e.preventDefault();
         this.toggleMap();
       }
-      if (code === 'Escape' && this.mapOpen) this.toggleMap(false);
+      if (!e.repeat && code === 'Escape' && this.mapOpen) this.toggleMap(false);
     });
 
     window.addEventListener('keyup', (e) => {
@@ -260,7 +273,11 @@ export class SolmareGameApp {
     if (!this.started) return;
     this.mapOpen = typeof force === 'boolean' ? force : !this.mapOpen;
     this.dom.worldMapOverlay.classList.toggle('hidden', !this.mapOpen);
-    if (this.mapOpen) this.refreshWorldMapUI();
+    if (this.mapOpen) {
+      this.clearHeldInputs();
+      this.audio.updateEngine(false, 0);
+      this.refreshWorldMapUI();
+    }
   }
 
   getFocusPosition() {
@@ -271,7 +288,7 @@ export class SolmareGameApp {
     return this.inVehicle ? this.rover.yaw : this.explorer.yaw;
   }
 
-  findNearbyShrine(pos, maxDist = 11.0) {
+  findNearbyShrine(pos, maxDist = 11.5) {
     for (const shrine of this.landmarks.shrines.values()) {
       if (shrine.aligned) continue;
       if (Math.hypot(pos.x - shrine.x, pos.z - shrine.z) <= maxDist) {
@@ -279,6 +296,29 @@ export class SolmareGameApp {
       }
     }
     return null;
+  }
+
+  findSafeVehicleExit() {
+    const rx = this.rover.position.x;
+    const ry = this.rover.position.y;
+    const rz = this.rover.position.z;
+    const cos = Math.cos(this.rover.yaw);
+    const sin = Math.sin(this.rover.yaw);
+    // Test right, left, rear, front offsets; reject water or drop-offs (e.g. off Arch Bridge parapet)
+    const candidates = [
+      { x: rx + cos * 3.1, z: rz - sin * 3.1 },
+      { x: rx - cos * 3.1, z: rz + sin * 3.1 },
+      { x: rx - sin * 3.4, z: rz - cos * 3.4 },
+      { x: rx + sin * 3.4, z: rz + cos * 3.4 },
+      { x: rx, z: rz },
+    ];
+    for (const c of candidates) {
+      const cy = getSurfaceHeight(c.x, c.z);
+      if (cy >= SEA_LEVEL + 0.35 && Math.abs(cy - ry) <= 2.2) {
+        return c;
+      }
+    }
+    return { x: rx, z: rz };
   }
 
   handleInteract() {
@@ -303,9 +343,8 @@ export class SolmareGameApp {
     if (this.inVehicle) {
       this.inVehicle = false;
       this.rover.setOccupied(false);
-      const exitX = this.rover.position.x + Math.cos(this.rover.yaw) * 3.1;
-      const exitZ = this.rover.position.z - Math.sin(this.rover.yaw) * 3.1;
-      this.explorer.placeAt(exitX, exitZ, this.rover.yaw);
+      const exitPos = this.findSafeVehicleExit();
+      this.explorer.placeAt(exitPos.x, exitPos.z, this.rover.yaw);
       this.explorer.setVisible(true);
     } else {
       const distToRover = Math.hypot(
@@ -357,11 +396,20 @@ export class SolmareGameApp {
     }
   }
 
+  markShardsCollected(count) {
+    this.mission.collectedShards = count;
+    for (let i = 0; i < this.landmarks.shards.length; i++) {
+      const got = i < count;
+      this.landmarks.shards[i].collected = got;
+      this.landmarks.shards[i].group.visible = !got;
+    }
+  }
+
   refreshWorldMapUI() {
     const focusPos = this.getFocusPosition();
     this.mission.renderLandmarkList(focusPos, (id) => {
       this.mission.setTargetLandmark(id);
-      this.mapSystem.update3DRouteChevrons(focusPos, this.mission.getActiveLandmark(), this.elapsed);
+      this.mapSystem.update3DRouteChevrons(focusPos, this.mission.getActiveLandmark(), this.elapsed, this.mission.completedAll);
       this.refreshWorldMapUI();
     });
     this.mapSystem.renderWorldMap({
@@ -370,6 +418,7 @@ export class SolmareGameApp {
       roverPos: this.rover.position,
       alignedIds: this.mission.alignedIds,
       activeLandmark: this.mission.getActiveLandmark(),
+      completedAll: this.mission.completedAll,
       shards: this.landmarks.shards,
     });
   }
@@ -386,11 +435,7 @@ export class SolmareGameApp {
       this.mission.alignSundial('lighthouse', this.landmarks, null);
       this.dom.bannerToast.classList.add('hidden');
       this.mission.setTargetLandmark('bridge');
-      this.mission.collectedShards = 2;
-      this.landmarks.shards[0].collected = true;
-      this.landmarks.shards[0].group.visible = false;
-      this.landmarks.shards[1].collected = true;
-      this.landmarks.shards[1].group.visible = false;
+      this.markShardsCollected(2);
       this.explorer.distanceWalked = 142;
       this.rover.distanceDriven = 310;
 
@@ -410,7 +455,7 @@ export class SolmareGameApp {
       this.mission.alignSundial('lighthouse', this.landmarks, null);
       this.dom.bannerToast.classList.add('hidden');
       this.mission.setTargetLandmark('bridge');
-      this.mission.collectedShards = 3;
+      this.markShardsCollected(3);
       this.explorer.distanceWalked = 165;
       this.rover.distanceDriven = 620;
 
@@ -418,13 +463,13 @@ export class SolmareGameApp {
       this.explorer.setVisible(false);
       this.rover.setOccupied(true);
       const bridgeYaw = Math.atan2(10 - (-44), -44 - 48);
-      this.rover.placeAt(-23.5, 13.0, bridgeYaw, 21.5);
+      this.rover.placeAt(-23.5, 13.0, bridgeYaw, 20.5);
       this.rover.boost = 0.78;
       for (let i = 0; i < 14; i++) {
         this.rover.spawnDust(i % 2 === 0);
         this.rover.update(0.03, { forward: true, sprint: true }, 2.0 + i * 0.03);
       }
-      this.rover.placeAt(-21.5, 9.5, bridgeYaw, 22.8);
+      this.rover.placeAt(-21.5, 9.5, bridgeYaw, 20.8);
       const ry = this.rover.position.y;
       this.cameraRig.setPose(
         new THREE.Vector3(-29.5, ry + 5.8, 25.0),
@@ -435,7 +480,7 @@ export class SolmareGameApp {
       this.mission.alignSundial('lighthouse', this.landmarks, null);
       this.mission.alignSundial('bridge', this.landmarks, null);
       this.mission.alignSundial('amphitheater', this.landmarks, null);
-      this.mission.collectedShards = 4;
+      this.markShardsCollected(4);
       this.explorer.distanceWalked = 290;
       this.rover.distanceDriven = 940;
 
@@ -459,11 +504,7 @@ export class SolmareGameApp {
       this.mission.alignSundial('amphitheater', this.landmarks, null);
       this.dom.bannerToast.classList.add('hidden');
       this.mission.setTargetLandmark('windmills');
-      this.mission.collectedShards = 5;
-      for (let i = 0; i < 5; i++) {
-        this.landmarks.shards[i].collected = true;
-        this.landmarks.shards[i].group.visible = false;
-      }
+      this.markShardsCollected(5);
       this.explorer.distanceWalked = 340;
       this.rover.distanceDriven = 1280;
 
@@ -509,13 +550,13 @@ export class SolmareGameApp {
     const focusPos = this.getFocusPosition();
     const focusYaw = this.getFocusHeading();
     const speedMps = this.inVehicle ? this.rover.speed : this.explorer.speed;
-    const speedKmh = speedMps * 3.1;
+    const speedKmh = speedMps * 3.6;
     const boostFrac = this.inVehicle ? this.rover.boost : this.explorer.stamina;
 
     this.cameraRig.update(dt, focusPos, focusYaw, this.inVehicle, this.rover.speed);
 
     const activeLm = this.mission.getActiveLandmark();
-    this.mapSystem.update3DRouteChevrons(focusPos, activeLm, this.elapsed);
+    this.mapSystem.update3DRouteChevrons(focusPos, activeLm, this.elapsed, this.mission.completedAll);
     this.mission.updateHud(
       dt,
       focusPos,
@@ -528,16 +569,19 @@ export class SolmareGameApp {
     );
     this.updateInteractPrompt();
 
-    this.mapSystem.renderMinimap({
+    const mapState = {
       focusPos,
       headingYaw: focusYaw,
       roverPos: this.rover.position,
       alignedIds: this.mission.alignedIds,
       activeLandmark: activeLm,
+      completedAll: this.mission.completedAll,
       shards: this.landmarks.shards,
-    });
+    };
+    this.mapSystem.renderMinimap(mapState);
     if (this.mapOpen) {
-      this.refreshWorldMapUI();
+      // Redraw map canvas only without rebuilding #landmark-list DOM so clicks work reliably
+      this.mapSystem.renderWorldMap(mapState);
     }
 
     this.renderer.render(this.scene, this.camera);
