@@ -296,7 +296,9 @@ export class SolmareGameApp {
   }
 
   skiffWithinReach() {
-    return Math.hypot(this.explorer.position.x - this.skiff.position.x, this.explorer.position.z - this.skiff.position.z) <= 9;
+    const dSkiff = Math.hypot(this.explorer.position.x - this.skiff.position.x, this.explorer.position.z - this.skiff.position.z);
+    const dRover = Math.hypot(this.explorer.position.x - this.rover.position.x, this.explorer.position.z - this.rover.position.z);
+    return dSkiff <= 9 && (dSkiff < dRover || dRover > 8.5);
   }
 
   toggleSkiff() {
@@ -363,7 +365,7 @@ export class SolmareGameApp {
       if (aligned && this.mission.completedAll) {
         this.dom.victorySummary.textContent =
           `You aligned all 5 Sundial Beacons across Solmare Archipelago, collected ${this.mission.collectedShards}/${this.mission.totalShards} Sun Shards, ` +
-          `walked ${Math.round(this.explorer.distanceWalked)}m on foot, and drove ${Math.round(this.rover.distanceDriven)}m in the Sirocco Rover.`;
+          `walked ${Math.round(this.explorer.distanceWalked)}m on foot, drove ${Math.round(this.rover.distanceDriven)}m in the Sirocco Rover and sailed ${Math.round(this.skiff.distanceSailed)}m in the Salt Skiff.`;
         setTimeout(() => this.dom.victoryOverlay.classList.remove('hidden'), 1800);
       }
       return;
