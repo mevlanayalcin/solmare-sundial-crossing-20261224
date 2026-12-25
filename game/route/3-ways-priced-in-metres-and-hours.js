@@ -113,10 +113,12 @@ export class WaysFound {
   }
 }
 
-export function renderWaysPanel(el, { hour, opens, ways, found }) {
+export function renderWaysPanel(el, { hour, opens, ways, found, finds }) {
   const rows = ways.map((w) => `<li class="${w.open ? 'way-open' : 'way-shut'}"><b>${w.kind.toUpperCase()}</b>` +
     `<span>${w.what} · ${w.metres} m ${w.via}</span><em>${w.hours}</em></li>`).join('');
   el.innerHTML = `<div class="ways-head">AT ${formatHour(hour)} THE SEA ALLOWS</div>` +
     `<div class="ways-counts"><span>BARS DRY <b>${opens.bars}/${opens.of}</b></span><span>REEFS OPEN <b>${opens.reefs}/${opens.of}</b></span>` +
-    `<span>FOUND <b>${found}/${WAYS_TO_FIND}</b></span></div><ul>${rows}</ul>`;
+    `<span>FOUND <b>${found}/${WAYS_TO_FIND}</b></span></div>` +
+    (finds ? `<div class="ways-counts ways-finds"><span>LOW-WATER FINDS DRY <b>${finds.dry}/${finds.of}</b></span><span>TAKEN <b>${finds.taken}/${finds.of}</b></span></div>` : '') +
+    `<ul>${rows}</ul>`;
 }

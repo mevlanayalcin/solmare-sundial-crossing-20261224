@@ -475,6 +475,7 @@ export class CartographyMapSystem {
     ctx.clearRect(0, 0, w, h);
     this.drawAtlasBase(ctx, w, h);
     drawSandbarsOnMap(ctx, (x, z) => this.worldToCanvas(x, z, w, h), waterLevel(), 0.8);
+    state.drawFinds?.(ctx, (x, z) => this.worldToCanvas(x, z, w, h), 0.8);
 
     if (this.routePoints.length >= 2) {
       this.strokePolyline(ctx, this.routePoints, w, h, '#facc15', 2.8, [5, 4]);
@@ -549,6 +550,7 @@ export class CartographyMapSystem {
     ctx.clearRect(0, 0, w, h);
     this.drawAtlasBase(ctx, w, h);
     drawSandbarsOnMap(ctx, (x, z) => this.worldToCanvas(x, z, w, h), waterLevel(), w / 260);
+    state.drawFinds?.(ctx, (x, z) => this.worldToCanvas(x, z, w, h), w / 260);
 
     ctx.save();
     ctx.font = 'italic 700 12.5px "Segoe UI", sans-serif';

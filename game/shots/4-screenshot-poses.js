@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { getSurfaceHeight, LANDMARK_DEFS } from '../world/archipelago-heightfield.js';
 import { TIDE_ISLETS } from '../tide/4-bars-dry-at-4-different-hours.js';
+import { LOW_WATER_FINDS } from '../tide/24-finds-the-low-sea-uncovers.js';
 
 // The four screenshot poses, opened with ?shot=dawn|noon|map|victory. Each sets a moment of an expedition (dials
 // woken, shards taken, coast charted, the hour) and a fixed camera, then the game renders it with its own code.
@@ -23,7 +24,14 @@ const EXPEDITION_ROUTE = [
 ];
 
 
-function stageExpedition(app, { aligned, shards, target, walked, driven, sailed = 0, charted, vistas }) {
+// Finds taken so far in a pose: the deepest first, at 06:12 when each was dry (the log keeps hour and sea).
+function stageFinds(app, count) {
+  const byDepth = LOW_WATER_FINDS.slice().sort((a, b) => a.ground - b.ground);
+  for (const f of byDepth.slice(0, count)) app.finds.taken.set(f.id, { hour: 6.2, level: -1.5 });
+}
+
+function stageExpedition(app, { aligned, shards, target, walked, driven, sailed = 0, charted, vistas, finds = 0 }) {
+  stageFinds(app, finds);
   for (const id of aligned) app.mission.alignSundial(id, app.landmarks, null);
   app.markShardsCollected(shards);
   app.mission.setTargetLandmark(target);
@@ -54,11 +62,11 @@ export function applyUrlShotPreset(app) {
   const south = ['overlook', 'swBend', 'lighthouse', 'harbor', 'approach', 'bridgeS'];
 
   if (shot === 'dawn' || shot === 'noon') {
-    // The same shore at two hours: at 07:25 Faro Bar is dry (until 07:30) and the explorer walks it; at 12:10 the sea covers
-    // it and the Salt Skiff sails the reef to Faro Rock.
+    // The same shore at two hours: at 07:25 Faro Bar is dry (until 07:30) and the explorer walks it, and 14 of the 24
+    // seabed finds lie dry; at 12:10 the sea covers the bar and every find, and the Salt Skiff sails the reef to Faro Rock.
     const dawn = shot === 'dawn';
     stageExpedition(app, {
-      aligned: [], shards: 3, target: 'lighthouse', walked: 520, driven: 410, sailed: dawn ? 0 : 180,
+      aligned: [], shards: 3, finds: 4, target: 'lighthouse', walked: 520, driven: 410, sailed: dawn ? 0 : 180,
       charted: [south, ['overlook', 'gull'], ['swBend', 'faro']], vistas: ['v-gull', 'v-faro'],
     });
     setPoseHour(app, dawn ? 7.42 : 12.17);
@@ -77,12 +85,13 @@ export function applyUrlShotPreset(app) {
       app.skiff.setOccupied(true);
       app.explorer.setVisible(false);
     }
-    // High over the strait: the bar, the lighthouse, the Arch Bridge and the observatory dome in one frame.
+    // High over the strait: the bar, two low-water finds and their hours (dry at 07:25, under the sea at 12:10), the
+    // lighthouse, the Arch Bridge and the observatory dome in one frame.
     app.cameraRig.setPose(new V(-214, 23.2, 140), new V(-120, 1.2, 70), 62);
     app.showRuleBanner(9999);
   } else if (shot === 'map') {
     stageExpedition(app, {
-      aligned: ['lighthouse', 'bridge', 'amphitheater', 'windmills'], shards: 9, target: 'observatory', walked: 905, driven: 1640, sailed: 610,
+      aligned: ['lighthouse', 'bridge', 'amphitheater', 'windmills'], shards: 9, finds: 11, target: 'observatory', walked: 905, driven: 1640, sailed: 610,
       charted: [...EXPEDITION_ROUTE, ['olivePass', 'terrace']], vistas: ['v-gull', 'v-faro', 'v-coral', 'v-cove', 'v-terrace'],
     });
     setPoseHour(app, 16.33);
@@ -91,12 +100,15 @@ export function applyUrlShotPreset(app) {
     const wy = getSurfaceHeight(-74, -84);
     app.cameraRig.setPose(new V(-56, wy + 14, -72), new V(-140, 22, -74), 58);
     app.toggleMap(true);
+    // The sidebar scrolled down to the tide table and the low-water finds, the two lists the hour rewrites.
+    const side = document.querySelector('.map-sidebar');
+    side.scrollTop = document.getElementById('tide-table').parentElement.offsetTop - side.offsetTop - 8;
   } else if (shot === 'victory') {
     // The end of the day the solver plans (proof/every-way-proven-on-the-heightfield.js): its stops in its order,
     // the last dial woken at the observatory at 17:00 and no hour wound back.
     const plan = app.proof.day;
     stageExpedition(app, {
-      aligned: ['lighthouse', 'bridge', 'amphitheater', 'windmills'], shards: 12, target: 'observatory', walked: 1930, driven: 2210, sailed: 940,
+      aligned: ['lighthouse', 'bridge', 'amphitheater', 'windmills'], shards: 12, finds: 19, target: 'observatory', walked: 1930, driven: 2210, sailed: 940,
       charted: [...EXPEDITION_ROUTE, ['olivePass', 'terrace']], vistas: ['v-gull', 'v-faro', 'v-coral', 'v-cove', 'v-terrace', 'v-saddle'],
     });
     for (const s of plan) {

@@ -71,7 +71,7 @@ export function reefIsSailable(t, level) {
 
 // The hours of the day (one-minute steps) when a test holds, as [from, to] spans: when a bar is dry, a reef open.
 const MINUTE = 1 / 60;
-function hoursWhen(test) {
+export function hoursWhen(test) {
   const spans = [];
   let open = null;
   for (let h = HOUR_DAWN; h <= HOUR_DUSK + 1e-9; h += MINUTE) {

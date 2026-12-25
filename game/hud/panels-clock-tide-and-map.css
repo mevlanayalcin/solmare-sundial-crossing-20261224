@@ -535,7 +535,10 @@ button {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  max-height: calc(100vh - 72px);
+  overflow-y: auto;
 }
+.map-sidebar > .sidebar-section { flex-shrink: 0; }
 
 .sidebar-section {
   background: rgba(255, 255, 255, 0.05);
@@ -864,6 +867,17 @@ button {
 #tide-table { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 11.5px; }
 #tide-table li { display: grid; grid-template-columns: 1fr; color: var(--ivory-muted); }
 #tide-table b { color: var(--ivory); }
+
+/* The 24 low-water finds: each with its kind, its depth on the seabed and its own dry hours. */
+.dot-find { background: #fbbf24; border-radius: 2px; transform: rotate(45deg); }
+#ways-panel .ways-finds { margin-top: -2px; color: #fde68a; }
+#find-table { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 11px; }
+#find-table li { display: grid; grid-template-columns: 1fr auto; column-gap: 6px; color: var(--ivory-muted); }
+#find-table li b { color: var(--ivory); }
+#find-table li span { grid-column: 1; }
+#find-table li em { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-style: normal; font-weight: 800; color: #7dd3fc; }
+#find-table li.find-dry-now em { color: #fbbf24; }
+#find-table li.find-taken em { color: #86efac; }
 
 /* The end of the day: the card stands to the right so the last dial stays in view. */
 #victory-overlay { justify-content: flex-end; padding-right: 36px; background: linear-gradient(90deg, rgba(7, 18, 30, 0) 30%, rgba(7, 18, 30, 0.6)); }

@@ -4,6 +4,7 @@ import { TIDE_ISLETS, TIDE_WINDOWS, FOOTING, SKIFF_DRAFT } from '../tide/4-bars-
 import { DIAL_HOURS, HOUR_TOLERANCE } from '../sundials/each-dial-wakes-at-its-own-hour.js';
 import { getTerrainHeight, LANDMARK_DEFS } from '../world/archipelago-heightfield.js';
 import { routeLength } from '../route/3-ways-priced-in-metres-and-hours.js';
+import { LOW_WATER_FINDS, findIsUncovered } from '../tide/24-finds-the-low-sea-uncovers.js';
 
 // Runs when the game opens. It does not trust the timetable: it walks the real heightfield at every 10 minutes of
 // the day and checks that each bar is dry along its whole length exactly when the timetable says it can be walked
@@ -58,6 +59,33 @@ export function proveTheTides() {
   return { islets, checks, failures };
 }
 
+// Each of the 24 low-water finds: at every 10 minutes it is dry, the whole beach from it up to dry land must be
+// dry for boots too (sampled every 0.5 m on the heightfield along its shore bearing), and at noon it must be
+// under the sea. A find that could be seen dry but not walked to, or that never goes under, fails.
+export function proveTheFinds() {
+  let checks = 0;
+  let failures = 0;
+  const finds = LOW_WATER_FINDS.map((f) => {
+    const a = (f.shore[0] * Math.PI) / 16;
+    const path = [];
+    for (let s = 0; s <= f.shore[1] + 1e-9; s += 0.5) path.push(getTerrainHeight(f.x + Math.cos(a) * s, f.z + Math.sin(a) * s));
+    let ok = true;
+    let dryHours = 0;
+    for (let h = HOUR_DAWN; h <= HOUR_DUSK + 1e-9; h += STEP) {
+      const level = tideAt(h);
+      if (!findIsUncovered(f, level)) continue;
+      dryHours += STEP;
+      checks++;
+      if (!path.every((y) => y >= level + FOOTING - 1e-6)) { ok = false; failures++; }
+    }
+    checks++;
+    if (findIsUncovered(f, tideAt(12))) { ok = false; failures++; }
+    if (dryHours === 0) { ok = false; failures++; }
+    return { id: f.id, ok, dryHours };
+  });
+  return { finds, checks, failures, ok: finds.filter((x) => x.ok).length };
+}
+
 export function proveTheRoads(mapSystem, from) {
   return LANDMARK_DEFS.map((lm) => {
     const pts = mapSystem.computeRoute(from, lm, false).slice();
@@ -106,15 +134,17 @@ export function planOneForwardDay() {
 
 export function proveEveryWay(mapSystem, from) {
   const tides = proveTheTides();
+  const finds = proveTheFinds();
   const roads = proveTheRoads(mapSystem, from);
   const day = planOneForwardDay();
   const bars = tides.islets.filter((x) => x.barOk).length;
   const reefs = tides.islets.filter((x) => x.reefOk).length;
   const dials = roads.filter((r) => r.reaches).length;
   return {
-    tides, roads, day, bars, reefs, dials,
+    tides, finds, roads, day, bars, reefs, dials,
     line: `PROVEN on the heightfield: ${bars}/4 bars · ${reefs}/4 reefs · ${dials}/5 dial roads · ` +
       `${tides.checks - tides.failures}/${tides.checks} tide checks · ` +
+      `${finds.ok}/${LOW_WATER_FINDS.length} low-water finds walkable whenever dry (${finds.checks - finds.failures}/${finds.checks} checks) · ` +
       (day ? `a ${day.length}-stop day with no hour wound back, ${formatHour(day[0].hour)}→${formatHour(day[day.length - 1].hour)}` : 'no forward-only day found'),
   };
 }

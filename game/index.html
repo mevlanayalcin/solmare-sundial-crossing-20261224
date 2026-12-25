@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SOLMARE — you turn the sun, the sea follows: 4 sandbars dry at 4 different hours, 5 sundials wake at 5</title>
+  <title>SOLMARE — you turn the sun, the sea follows: 24 finds on the seabed, each dry only at its own hours · 4 sandbars dry at 4 · 5 sundials wake at 5</title>
 </head>
 <body>
   <div class="viewport">
-    <canvas id="game-canvas" aria-label="SOLMARE: you turn the sun, the sea follows. 4 sandbars dry at 4 different hours, 5 sundials wake at 5"></canvas>
+    <canvas id="game-canvas" aria-label="SOLMARE: you turn the sun, the sea follows. 24 finds on the seabed, each dry only at its own hours; 4 sandbars dry at 4 different hours; 5 sundials wake at 5"></canvas>
     <link rel="stylesheet" href="./hud/panels-clock-tide-and-map.css" />
 
     <header id="hud-top">
@@ -59,7 +59,7 @@
 
     <section id="ways-panel" class="hud-panel" aria-label="What the hour opens"></section>
 
-    <div id="rule-strip">You turn the sun, the sea follows <span>· 4 bars dry at 4 different hours · 4 reefs sail at 4 others · 5 dials wake at 5 · 13 ways · 12 shards · 584 tide checks proven</span></div>
+    <div id="rule-strip">You turn the sun, the sea follows <span>· 24 seabed finds dry at 24 different hours · 4 bars dry at 4 · 4 reefs sail at 4 · 5 dials wake at 5 · 12 shards · 1126 checks proven</span></div>
 
     <div id="banner-toast" class="hidden" role="status">
       <div id="banner-kicker">SUNDIAL ALIGNED</div>
@@ -120,6 +120,7 @@
             <span><i class="dot dot-shard"></i>Sun Shard</span>
             <span><i class="swatch sw-vista"></i>Vista Cairn</span>
             <span><i class="swatch sw-sandbar"></i>Sandbar (dry / flooded)</span>
+            <span><i class="dot dot-find"></i>Low-water find (dry / under the sea / ✓ taken)</span>
           </div>
         </div>
         <aside class="map-sidebar">
@@ -135,6 +136,10 @@
           <div class="sidebar-section">
             <div class="sidebar-label">TIDE TABLE · WHEN EACH WAY IS OPEN</div>
             <ul id="tide-table"></ul>
+          </div>
+          <div class="sidebar-section">
+            <div id="find-head" class="sidebar-label">LOW-WATER FINDS</div>
+            <ul id="find-table"></ul>
           </div>
           <div class="sidebar-section">
             <div class="sidebar-label">VISTA CAIRNS</div>
@@ -153,11 +158,13 @@
           Solmare keeps no clock but yours. Hold <b>R</b> to turn the sun on toward dusk, <b>Q</b> to wind it back: the shadows swing,
           and the sea rises with the sun. Four sandbars lie at four depths, so each runs dry to its tide islet at its own hours, for your
           boots or the Sirocco Rover; when the sea covers a bar, the Salt Skiff may float over its reef. Each of the five sundials wakes only
-          at its own hour. Turning on is free. Every hour you wind back is kept on the day's ledger.
+          at its own hour. Twenty-four things lie on the seabed round the coast, each at its own depth: walk out to one only while the
+          sea leaves its sand dry. Turning on is free. Every hour you wind back is kept on the day's ledger.
         </p>
         <div class="title-pillars">
           <div><b>Q / R turns the sun</b><span>Shadows, light and the sea level all follow the hour</span></div>
           <div><b>4 bars, 4 depths</b><span>Each bar dries at its own hours; each reef sails at its own</span></div>
+          <div><b>24 finds, 24 depths</b><span>Amphorae, anchors, wrecks, bells, mosaics, chests: each dry at its own hours</span></div>
           <div><b>5 sundials, 5 hours</b><span>07:00 Lighthouse · 10:00 Bridge · 12:00 Ruins · 15:00 Windmills · 17:00 Observatory</span></div>
         </div>
         <button id="btn-start-game" type="button">BEGIN EXPEDITION</button>
@@ -186,6 +193,7 @@
     import './hour/winding-back-costs-the-day.js';
     import './tide/the-sea-rises-with-the-sun.js';
     import './tide/4-bars-dry-at-4-different-hours.js';
+    import './tide/24-finds-the-low-sea-uncovers.js';
     import './sundials/each-dial-wakes-at-its-own-hour.js';
     import './route/3-ways-priced-in-metres-and-hours.js';
     import './proof/every-way-proven-on-the-heightfield.js';

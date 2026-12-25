@@ -15,6 +15,7 @@ import { HourOfTheSun, createSkyAtmosphere, formatHour } from './hour/you-turn-t
 import { createSeaSurface, waterLevel, setTideForHour } from './tide/the-sea-rises-with-the-sun.js';
 import { buildSandbarMarkers, TIDE_ISLETS, TIDE_WINDOWS, spansText } from './tide/4-bars-dry-at-4-different-hours.js';
 import { DayLedger } from './hour/winding-back-costs-the-day.js';
+import { LowWaterLog, buildLowWaterFinds, drawFindsOnMap, renderFindTable, findTakenLine, uncoveredCount, LOW_WATER_FINDS } from './tide/24-finds-the-low-sea-uncovers.js';
 import { priceTheWays, whatTheHourOpens, WaysFound, WAYS_TO_FIND, renderWaysPanel } from './route/3-ways-priced-in-metres-and-hours.js';
 import { proveEveryWay } from './proof/every-way-proven-on-the-heightfield.js';
 import { DIAL_HOURS, buildDialFaces, dialHourMatches } from './sundials/each-dial-wakes-at-its-own-hour.js';
@@ -50,11 +51,14 @@ export class SolmareGameApp {
     this.hour = new HourOfTheSun(6.33);
     this.ledger = new DayLedger(this.hour.hour);
     this.ways = new WaysFound();
+    this.finds = new LowWaterLog();
+    this.findsList = LOW_WATER_FINDS;
     this.waysTimer = 0;
     this.atmosphere = createSkyAtmosphere(this.scene, this.renderer);
     this.terrain = createTerrainSystem(this.scene);
     this.sea = createSeaSurface(this.scene, getTerrainHeight);
     this.sandbars = buildSandbarMarkers(this.scene, getTerrainHeight);
+    this.findMeshes = buildLowWaterFinds(this.scene);
     this.vegetation = buildVegetation(this.scene);
     this.landmarks = buildArchipelagoLandmarks(this.scene);
     this.dialFaces = buildDialFaces(this.scene, this.landmarks.shrines, getSurfaceHeight);
@@ -106,7 +110,8 @@ export class SolmareGameApp {
     this.mission.showBanner(
       'THE ONE RULE OF SOLMARE',
       'YOU TURN THE SUN. THE SEA FOLLOWS.',
-      `${formatHour(this.hour.hour)} · ${opens.bars} of ${opens.of} bars above the sea · ${opens.reefs} of ${opens.of} reefs deep enough to sail · ${this.ledger.describe().toLowerCase()}`,
+      `${formatHour(this.hour.hour)} · ${opens.bars} of ${opens.of} bars above the sea · ${opens.reefs} of ${opens.of} reefs deep enough to sail · ` +
+        `${uncoveredCount(waterLevel())} of ${LOW_WATER_FINDS.length} seabed finds dry`,
       duration
     );
     this.dom.bannerToast.classList.add('rule');
@@ -123,6 +128,7 @@ export class SolmareGameApp {
     });
     renderWaysPanel(this.dom.waysPanel, {
       hour: this.hour.hour, opens: whatTheHourOpens(setTideForHour(this.hour.hour), this.hour.hour), ways, found: this.ways.count,
+      finds: { dry: uncoveredCount(setTideForHour(this.hour.hour)), taken: this.finds.count, of: LOW_WATER_FINDS.length },
     });
   }
 
@@ -141,6 +147,7 @@ export class SolmareGameApp {
       .map((s) => `<li><b>${formatHour(s.hour)}</b>${s.what}<em>${s.how}</em></li>`).join('');
     this.dom.victorySummary.textContent =
       `Ways found ${this.ways.count}/${WAYS_TO_FIND} · Sun Shards ${this.mission.collectedShards}/${this.mission.totalShards} · ` +
+      `${this.finds.describe()} · ` +
       `${Math.round(this.explorer.distanceWalked)} m on foot · ${Math.round(this.rover.distanceDriven)} m by rover · ${Math.round(this.skiff.distanceSailed)} m by skiff`;
     this.dom.victoryProof.textContent = this.proof.line;
     const show = () => {
@@ -199,6 +206,8 @@ export class SolmareGameApp {
       waysPanel: id('ways-panel'),
       dayLedger: id('day-ledger'),
       tideTable: id('tide-table'),
+      findTable: id('find-table'),
+      findHead: id('find-head'),
       btnKeepExploring: id('btn-keep-exploring'),
       btnRestartGame: id('btn-restart-game'),
     };
@@ -534,6 +543,8 @@ export class SolmareGameApp {
     this.atlas.renderVistaList(this.dom.vistaList);
     this.dom.tideTable.innerHTML = TIDE_ISLETS.map((t, i) => `<li><b>${t.name}</b>` +
       `<span>walk ${spansText(TIDE_WINDOWS[i].walk)}</span><span>sail ${spansText(TIDE_WINDOWS[i].sail)}</span></li>`).join('');
+    renderFindTable(this.dom.findTable, setTideForHour(this.hour.hour), this.finds);
+    this.dom.findHead.textContent = `LOW-WATER FINDS · ${this.finds.count}/${LOW_WATER_FINDS.length} TAKEN · ${uncoveredCount(setTideForHour(this.hour.hour))} DRY AT ${formatHour(this.hour.hour)}`;
     this.mapSystem.renderWorldMap({
       focusPos,
       headingYaw: this.getFocusHeading(),
@@ -544,6 +555,7 @@ export class SolmareGameApp {
       shards: this.landmarks.shards,
       vistas: this.atlas.vistas,
       skiffPos: this.skiff.position,
+      drawFinds: (ctx, toCanvas, scale) => drawFindsOnMap(ctx, toCanvas, waterLevel(), this.finds, scale),
     });
   }
 
@@ -582,6 +594,7 @@ export class SolmareGameApp {
     this.terrain.update(dt, this.elapsed);
     this.sea.update(this.elapsed, this.atmosphere.sunDir, this.atmosphere.haze);
     this.sandbars.update(this.elapsed);
+    this.findMeshes.update(this.elapsed, waterLevel(), this.finds);
     this.landmarks.update(dt, this.elapsed);
 
     if (this.started && !this.mapOpen && !this.fixedShotMode) {
@@ -599,6 +612,12 @@ export class SolmareGameApp {
         this.rover.update(dt, { forward: false, back: false, left: false, right: false, sprint: false, jump: false }, this.elapsed);
       }
       this.checkSunShardPickup(this.getFocusPosition());
+      const taken = this.finds.update(this.getFocusPosition(), !this.inBoat && !this.inVehicle, this.hour.hour, waterLevel());
+      if (taken) {
+        const t = findTakenLine(taken, this.hour.hour, this.finds.count);
+        this.mission.showBanner(t.kicker, t.heading, t.detail);
+        this.audio.playShardChime();
+      }
       this.ways.update(this.getFocusPosition(), this.inBoat, this.hour.hour, this.ledger);
       this.waysTimer -= dt;
       if (this.waysTimer <= 0) {
@@ -650,6 +669,7 @@ export class SolmareGameApp {
       activeLandmark: activeLm,
       completedAll: this.mission.completedAll,
       shards: this.landmarks.shards,
+      drawFinds: (ctx, toCanvas, scale) => drawFindsOnMap(ctx, toCanvas, waterLevel(), this.finds, scale),
     };
     this.mapSystem.renderMinimap(mapState);
     if (this.mapOpen) {
